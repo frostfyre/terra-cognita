@@ -32,6 +32,16 @@ set -euo pipefail
 
 ASC_KEY_ID="GDG98FJ4X4"
 ASC_ISSUER_ID="69a6de8d-152f-47e3-e053-5b8c7c11a4d1"
+ASC_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+
+# Cloud-signing auth for xcodebuild itself: with the API key passed
+# here, -allowProvisioningUpdates can mint/fetch distribution
+# certificates and profiles without an Apple ID signed in to Xcode.
+AUTH_ARGS=(
+    -authenticationKeyPath "$ASC_KEY_PATH"
+    -authenticationKeyID "$ASC_KEY_ID"
+    -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+)
 
 PLATFORM="${1:-}"
 case "$PLATFORM" in
@@ -102,7 +112,7 @@ xcodebuild archive \
     -destination "$DESTINATION" \
     -configuration Release \
     -archivePath "$ARCHIVE_PATH" \
-    -allowProvisioningUpdates \
+    -allowProvisioningUpdates "${AUTH_ARGS[@]}" \
     CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
     | xcbeautify --quiet 2>/dev/null || \
 xcodebuild archive \
@@ -111,7 +121,7 @@ xcodebuild archive \
     -destination "$DESTINATION" \
     -configuration Release \
     -archivePath "$ARCHIVE_PATH" \
-    -allowProvisioningUpdates \
+    -allowProvisioningUpdates "${AUTH_ARGS[@]}" \
     CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
 
 # 3) Export.
@@ -120,7 +130,7 @@ xcodebuild -exportArchive \
     -archivePath "$ARCHIVE_PATH" \
     -exportPath "$EXPORT_DIR" \
     -exportOptionsPlist "$EXPORT_OPTS" \
-    -allowProvisioningUpdates
+    -allowProvisioningUpdates "${AUTH_ARGS[@]}"
 
 # 4) Upload.
 echo "==> [4/4] Uploading to App Store Connect…"
