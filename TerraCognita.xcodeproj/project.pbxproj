@@ -375,7 +375,7 @@
 			};
 			name = Release;
 		};
-		6844EC80967A4884EFEFED9A6D64DC2F /* Debug */ = {
+		40609EA6B9E46170A2DA1BBC9CA030FF /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -390,7 +390,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Apps/TerraCognita-macOS/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Terra Cognita";
+				INFOPLIST_KEY_CFBundleDisplayName = "Terra Cognita Atlas";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Terra Cognita can play Apple Music alongside your atlas — each atlas can suggest a soundtrack that fits its mood, like Joe Hisaishi for the Miyazaki demo. Only used when you opt in.";
@@ -400,13 +400,13 @@
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.frostfyre.terracognitaatlas;
-				PRODUCT_NAME = "Terra Cognita";
+				PRODUCT_NAME = "Terra Cognita Atlas";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
 		};
-		AC369752DC658506F75285E772FD7CDA /* Release */ = {
+		50AEC9CD76E0B91FD8CFB9995C81E1B8 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -421,7 +421,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Apps/TerraCognita-macOS/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Terra Cognita";
+				INFOPLIST_KEY_CFBundleDisplayName = "Terra Cognita Atlas";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Terra Cognita can play Apple Music alongside your atlas — each atlas can suggest a soundtrack that fits its mood, like Joe Hisaishi for the Miyazaki demo. Only used when you opt in.";
@@ -431,7 +431,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.frostfyre.terracognitaatlas;
-				PRODUCT_NAME = "Terra Cognita";
+				PRODUCT_NAME = "Terra Cognita Atlas";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
 			};
@@ -471,8 +471,8 @@
 		3E598E8821ACE2AC55449C48747B08F4 /* Build configuration list for PBXNativeTarget "TerraCognita-macOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				AC369752DC658506F75285E772FD7CDA /* Release */,
-				6844EC80967A4884EFEFED9A6D64DC2F /* Debug */,
+				50AEC9CD76E0B91FD8CFB9995C81E1B8 /* Release */,
+				40609EA6B9E46170A2DA1BBC9CA030FF /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

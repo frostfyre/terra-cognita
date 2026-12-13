@@ -7,13 +7,13 @@ struct TerraCognitaMacApp: App {
     init() {
         NSApplication.shared.setActivationPolicy(.regular)
         // The app menu's title comes from CFBundleName, which the build
-        // derives from PRODUCT_NAME ("Terra Cognita") — no runtime
+        // derives from PRODUCT_NAME ("Terra Cognita Atlas") — no runtime
         // renaming needed (and none would work from init(): the main
         // menu doesn't exist yet at this point).
     }
 
     var body: some Scene {
-        WindowGroup("Terra Cognita") {
+        WindowGroup("Terra Cognita Atlas") {
             GraphView()
                 .onAppear(perform: enterFullScreenOnFirstLaunch)
         }
@@ -38,7 +38,7 @@ struct TerraCognitaMacApp: App {
         guard !Self.hasEnteredFullScreen else { return }
         Self.hasEnteredFullScreen = true
         DispatchQueue.main.async {
-            guard let window = NSApp.windows.first(where: { $0.title == "Terra Cognita" })
+            guard let window = NSApp.windows.first(where: { $0.title == "Terra Cognita Atlas" })
                             ?? NSApp.windows.first,
                   !window.styleMask.contains(.fullScreen) else { return }
             window.toggleFullScreen(nil)

@@ -138,8 +138,10 @@ mac_target.build_configurations.each do |config|
   # CFBundleName is what the macOS menu bar's app menu displays. Without
   # this override the menu read "TerraCognita-macOS" (the target name),
   # which App Review flagged. The target/scheme keeps its -macOS suffix;
-  # the product users see is "Terra Cognita".
-  s['PRODUCT_NAME'] = 'Terra Cognita'
+  # the product users see is "Terra Cognita Atlas" — the app's full App
+  # Store name.
+  s['PRODUCT_NAME'] = 'Terra Cognita Atlas'
+  s['INFOPLIST_KEY_CFBundleDisplayName'] = 'Terra Cognita Atlas'
   s['INFOPLIST_KEY_LSApplicationCategoryType'] = 'public.app-category.productivity'
   s['ENABLE_HARDENED_RUNTIME'] = 'YES'
   # App Sandbox + microphone + user-selected-file access. Required for
