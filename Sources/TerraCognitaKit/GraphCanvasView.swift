@@ -165,6 +165,11 @@ struct GraphCanvasView: View {
     /// when the graph changes so we don't pay for an O(n log n) sort on
     /// every Canvas redraw.
     @State private var depthOrderedNodes: [Node] = []
+    /// Cached per-node era depth and pre-desaturated base colors,
+    /// eliminating repeated string parsing & HSB UIColor/NSColor
+    /// allocations inside the 20 Hz Canvas loop and edge builder.
+    @State private var nodeDepths: [String: Double] = [:]
+    @State private var nodeDesaturatedColor: [String: Color] = [:]
 
     /// Deep-background specks (a sparse star-field) seeded once on
     /// appear. They drift in world space with the maximum parallax so
@@ -407,7 +412,7 @@ struct GraphCanvasView: View {
                     for node in depthOrderedNodes {
                         if let visibleSet, !visibleSet.contains(node.id) { continue }
                         guard let worldPoint = effectivePosition(for: node.id) else { continue }
-                        let depth = node.depth(in: store.config)
+                        let depth = nodeDepths[node.id] ?? 0.55
                         let p = toScreen(node.id, worldPoint, depth)
                         let isSelected = selectedNodeID == node.id
                         let isAmbient = !hasSelection
@@ -441,10 +446,7 @@ struct GraphCanvasView: View {
                         let depthOpacityMul = 0.55 + 0.45 * depth
                         let drawRadius = baseRadius * depthSizeMul
                         let opacity = (inHighlight ? 1.0 : dimOpacity) * depthOpacityMul
-                        // Up to 55% of saturation drained at maximum depth-back.
-                        let desaturation = CGFloat(1.0 - depth) * 0.55
-                        let fill = nodeColor(node)
-                            .desaturated(by: desaturation)
+                        let fill = (nodeDesaturatedColor[node.id] ?? nodeColor(node))
                             .opacity(opacity)
                         let rect = CGRect(x: p.x - drawRadius, y: p.y - drawRadius,
                                           width: drawRadius * 2, height: drawRadius * 2)
@@ -773,7 +775,18 @@ struct GraphCanvasView: View {
             // our radial-menu LongPressGesture. Gate to macOS so the
             // touch long-press lands on the radial wheel instead.
             #if os(macOS)
-            .contextMenu { selectedNodeMenu() }
+            .background {
+                CanvasRightClickOverlay { point in
+                    if let nodeID = nodeAt(screenPoint: point, size: geo.size) {
+                        Haptics.tap(.medium)
+                        onLongPressNode?(nodeID, point)
+                    } else {
+                        let world = worldPoint(at: point, size: geo.size)
+                        Haptics.tap(.soft)
+                        onLongPressEmptyWorld?(world, point)
+                    }
+                }
+            }
             #endif
             .onContinuousHover(coordinateSpace: .local) { phase in
                 switch phase {
@@ -1194,7 +1207,7 @@ struct GraphCanvasView: View {
         // Try to restore a saved layout for the same node set. If every
         // current node has a saved position we skip recomputation — the
         // user's persistent placements stay put across launches.
-        if let persisted = LayoutPersistence.load() {
+        if let persisted = LayoutPersistence.load(for: store.writableAtlasURL) {
             let saved = persisted.cgPositions
             if Set(nodeIDs).isSubset(of: Set(saved.keys)) {
                 layout = saved
@@ -1325,7 +1338,8 @@ struct GraphCanvasView: View {
         snapshot.algorithm = layoutAlgorithm
         snapshot.noOverlap = noOverlap
         snapshot.highlightDepth = highlightDepth
-        Task.detached { LayoutPersistence.save(snapshot) }
+        let atlasURL = store.writableAtlasURL
+        Task.detached { LayoutPersistence.save(snapshot, for: atlasURL) }
     }
 
     private func makeCircularLayout(for ids: [String]) -> [String: CGPoint] {
@@ -1368,8 +1382,22 @@ struct GraphCanvasView: View {
             adj[edge.targetID, default: []].append(edge.sourceID)
         }
         adjacency = adj
+
+        var depths: [String: Double] = [:]
+        var desatColors: [String: Color] = [:]
+        depths.reserveCapacity(store.graph.nodes.count)
+        desatColors.reserveCapacity(store.graph.nodes.count)
+        for node in store.graph.nodes.values {
+            let d = node.depth(in: store.config)
+            depths[node.id] = d
+            let desat = CGFloat(1.0 - d) * 0.55
+            desatColors[node.id] = nodeColor(node).desaturated(by: desat)
+        }
+        nodeDepths = depths
+        nodeDesaturatedColor = desatColors
+
         depthOrderedNodes = store.graph.nodes.values
-            .sorted { $0.depth(in: store.config) < $1.depth(in: store.config) }
+            .sorted { (depths[$0.id] ?? 0.55) < (depths[$1.id] ?? 0.55) }
     }
 
     // MARK: - Node sizing by degree
@@ -1575,21 +1603,17 @@ struct GraphCanvasView: View {
             guard effectivePosition(for: sourceID) != nil,
                   effectivePosition(for: targetID) != nil else { continue }
 
-            let dA = sourceNode.depth(in: store.config)
-            let dB = targetNode.depth(in: store.config)
+            let dA = nodeDepths[sourceID] ?? 0.55
+            let dB = nodeDepths[targetID] ?? 0.55
             let sourceInHighlight = !hasSelection || highlight.contains(sourceID)
             let targetInHighlight = !hasSelection || highlight.contains(targetID)
             let sourceOpacity = (sourceInHighlight ? 1.0 : dimOpacity)
                 * (0.55 + 0.45 * dA)
             let targetOpacity = (targetInHighlight ? 1.0 : dimOpacity)
                 * (0.55 + 0.45 * dB)
-            let sourceDesat = CGFloat(1.0 - dA) * 0.55
-            let targetDesat = CGFloat(1.0 - dB) * 0.55
-            let colorFrom = nodeColor(sourceNode)
-                .desaturated(by: sourceDesat)
+            let colorFrom = (nodeDesaturatedColor[sourceID] ?? nodeColor(sourceNode))
                 .opacity(sourceOpacity)
-            let colorTo = nodeColor(targetNode)
-                .desaturated(by: targetDesat)
+            let colorTo = (nodeDesaturatedColor[targetID] ?? nodeColor(targetNode))
                 .opacity(targetOpacity)
             let seed = abs(edge.id.hashValue)
             let isBright = !hasSelection ||
@@ -2005,28 +2029,44 @@ private struct SplitMix64 {
 /// scroll wheel and middle-mouse drag. Returns `nil` from `hitTest(_:)` so
 /// left-click events still reach SwiftUI underneath.
 #if os(macOS)
-private struct MouseInputMonitor: NSViewRepresentable {
-    let onScroll: (CGFloat) -> Void
+struct MouseInputMonitor: NSViewRepresentable {
+    var onScroll: ((CGFloat) -> Void)? = nil
+    var onScrollAt: ((CGFloat, CGPoint) -> Void)? = nil
     let onMiddleDrag: (CGFloat, CGFloat) -> Void
+    var onMiddleDragEnd: (() -> Void)? = nil
 
     func makeNSView(context: Context) -> NSView {
         let view = MouseInputView()
         view.onScroll = onScroll
+        view.onScrollAt = onScrollAt
         view.onMiddleDrag = onMiddleDrag
+        view.onMiddleDragEnd = onMiddleDragEnd
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         guard let view = nsView as? MouseInputView else { return }
         view.onScroll = onScroll
+        view.onScrollAt = onScrollAt
         view.onMiddleDrag = onMiddleDrag
+        view.onMiddleDragEnd = onMiddleDragEnd
     }
 
     private final class MouseInputView: NSView {
         var onScroll: ((CGFloat) -> Void)?
+        var onScrollAt: ((CGFloat, CGPoint) -> Void)?
         var onMiddleDrag: ((CGFloat, CGFloat) -> Void)?
+        var onMiddleDragEnd: (() -> Void)?
         private var monitor: Any?
         private var lastDragLocation: NSPoint?
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            super.viewWillMove(toWindow: newWindow)
+            if newWindow == nil, let m = monitor {
+                NSEvent.removeMonitor(m)
+                monitor = nil
+            }
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -2048,7 +2088,13 @@ private struct MouseInputMonitor: NSViewRepresentable {
                         let dy = event.hasPreciseScrollingDeltas
                             ? event.scrollingDeltaY
                             : event.scrollingDeltaY * 10
-                        self.onScroll?(dy)
+                        if let onScrollAt = self.onScrollAt {
+                            // Convert AppKit bottom-left coordinates to SwiftUI top-left.
+                            let topLeft = CGPoint(x: pt.x, y: self.bounds.height - pt.y)
+                            onScrollAt(dy, topLeft)
+                        } else {
+                            self.onScroll?(dy)
+                        }
                         return nil
 
                     case .otherMouseDown:
@@ -2068,6 +2114,7 @@ private struct MouseInputMonitor: NSViewRepresentable {
                     case .otherMouseUp:
                         guard self.lastDragLocation != nil else { return event }
                         self.lastDragLocation = nil
+                        self.onMiddleDragEnd?()
                         return nil
 
                     default:
@@ -2084,9 +2131,11 @@ private struct MouseInputMonitor: NSViewRepresentable {
     }
 }
 #else
-private struct MouseInputMonitor: View {
-    let onScroll: (CGFloat) -> Void
+struct MouseInputMonitor: View {
+    var onScroll: ((CGFloat) -> Void)? = nil
+    var onScrollAt: ((CGFloat, CGPoint) -> Void)? = nil
     let onMiddleDrag: (CGFloat, CGFloat) -> Void
+    var onMiddleDragEnd: (() -> Void)? = nil
     var body: some View {
         // Explicitly opt out of hit-testing so we never steal a touch
         // from the canvas's pinch / drag / tap gestures on iOS.

@@ -136,15 +136,20 @@ struct NodeInspectorView: View {
                     .padding()
                 }
                 .onAppear {
-                    ai.prepare(for: node)
-                    consumePendingIntentIfAny(for: node)
+                    store.loadMarkdownContentIfNeeded(for: nodeID)
+                    let hydrated = store.graph.nodes[nodeID] ?? node
+                    ai.prepare(for: hydrated, graph: store.graph, config: store.config)
+                    consumePendingIntentIfAny(for: hydrated)
                 }
-                .onChange(of: nodeID) { _, _ in
-                    if let n = store.graph.nodes[nodeID] { ai.prepare(for: n) }
+                .onChange(of: nodeID) { _, newID in
+                    store.loadMarkdownContentIfNeeded(for: newID)
+                    if let n = store.graph.nodes[newID] {
+                        ai.prepare(for: n, graph: store.graph, config: store.config)
+                    }
                     // If we're swapping nodes mid-edit, drop the draft —
                     // the user is now looking at a different note.
                     if isEditingNote { cancelNoteEdit() }
-                    if let n = store.graph.nodes[nodeID] {
+                    if let n = store.graph.nodes[newID] {
                         consumePendingIntentIfAny(for: n)
                     }
                 }

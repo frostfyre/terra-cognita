@@ -23,7 +23,8 @@ extension NodeInspectorView {
     /// branch.
     @ViewBuilder
     func noteReadPane(_ node: Node) -> some View {
-        if let md = node.markdownContent, !md.isEmpty {
+        let resolvedMD = node.resolvedMarkdownContent(atlasURL: store.writableAtlasURL)
+        if let md = resolvedMD, !md.isEmpty {
             let body = strippedFrontMatterAndTitle(md)
             if hasRenderableProse(body) {
                 MarkdownBodyView(
@@ -49,7 +50,7 @@ extension NodeInspectorView {
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Text("No body").font(.caption).foregroundStyle(.secondary)
-                diagnosticInfo(body: nil, raw: node.markdownContent ?? "")
+                diagnosticInfo(body: nil, raw: resolvedMD ?? "")
             }
         }
     }
@@ -145,7 +146,9 @@ extension NodeInspectorView {
     }
 
     func beginNoteEdit(for node: Node) {
-        noteDraft = strippedFrontMatterAndTitle(node.markdownContent ?? "")
+        noteDraft = strippedFrontMatterAndTitle(
+            node.resolvedMarkdownContent(atlasURL: store.writableAtlasURL) ?? ""
+        )
         noteSaveError = nil
         isEditingNote = true
         showNote = true
@@ -161,7 +164,7 @@ extension NodeInspectorView {
         switch intent {
         case .aiOperation(let op):
             showAI = true
-            ai.runOperation(op, node: node, graph: store.graph)
+            ai.runOperation(op, node: node, graph: store.graph, config: store.config)
         case .editBody:
             guard store.canIngest else { return }
             beginNoteEdit(for: node)

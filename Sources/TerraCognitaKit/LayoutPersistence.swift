@@ -23,6 +23,9 @@ struct PersistedLayout: Codable, Equatable {
     /// Selection-highlight radius in BFS hops (1...4). Different atlas
     /// densities want different defaults. Optional for older snapshots.
     var highlightDepth: Int? = nil
+    /// Matches `ForceDirectedLayout.tuningVersion` so physics upgrades
+    /// cleanly recompute cached force-directed layouts once.
+    var tuningVersion: Int? = nil
 
     struct Point: Codable, Equatable {
         var x: Double
@@ -38,12 +41,13 @@ struct PersistedLayout: Codable, Equatable {
     }
 }
 
-/// File-backed load/save for `PersistedLayout`. Stored at
-/// `~/Library/Application Support/AppFocus/layout.json` — directory
-/// name kept at the original "AppFocus" so existing user layouts
-/// survive the project rename to Terra Cognita.
+/// File-backed load/save for `PersistedLayout`. Stored per-atlas under
+/// `~/Library/Application Support/AppFocus/layout-<hash>.json` (keeping
+/// the original "AppFocus" folder so existing user data survives the
+/// project rename to Terra Cognita). Passing `atlasURL: nil` falls back
+/// to the legacy global `layout.json` file.
 enum LayoutPersistence {
-    private static var fileURL: URL? {
+    private static var baseDirectory: URL? {
         let fm = FileManager.default
         guard let appSupport = try? fm.url(
             for: .applicationSupportDirectory,
@@ -55,22 +59,57 @@ enum LayoutPersistence {
         if !fm.fileExists(atPath: dir.path) {
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         }
+        return dir
+    }
+
+    /// Stable FNV-1a 64-bit hex fingerprint for an atlas directory URL so
+    /// each atlas (and each multi-window scene) gets its own persisted
+    /// layout snapshot without overwriting other atlases.
+    static func key(for atlasURL: URL?) -> String? {
+        guard let atlasURL else { return nil }
+        let path = atlasURL.standardizedFileURL.path
+        guard !path.isEmpty else { return nil }
+        var hash: UInt64 = 0xcbf29ce484222325
+        for byte in path.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x100000001b3
+        }
+        return String(format: "%016llx", hash)
+    }
+
+    private static func fileURL(for atlasURL: URL?, in directory: URL? = nil) -> URL? {
+        guard let dir = directory ?? baseDirectory else { return nil }
+        if let k = key(for: atlasURL) {
+            return dir.appendingPathComponent("layout-\(k).json")
+        }
         return dir.appendingPathComponent("layout.json")
     }
 
-    static func load() -> PersistedLayout? {
-        guard let url = fileURL,
-              let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(PersistedLayout.self, from: data)
+    static func load(for atlasURL: URL? = nil, in directory: URL? = nil) -> PersistedLayout? {
+        if let url = fileURL(for: atlasURL, in: directory),
+           let data = try? Data(contentsOf: url),
+           let decoded = try? JSONDecoder().decode(PersistedLayout.self, from: data) {
+            return decoded
+        }
+        // Backward-compatible migration fallback: check legacy global layout.json
+        // when no per-atlas snapshot exists yet.
+        if atlasURL != nil,
+           let legacy = fileURL(for: nil, in: directory),
+           let data = try? Data(contentsOf: legacy) {
+            return try? JSONDecoder().decode(PersistedLayout.self, from: data)
+        }
+        return nil
     }
 
-    static func save(_ snapshot: PersistedLayout) {
-        guard let url = fileURL,
+    static func save(_ snapshot: PersistedLayout, for atlasURL: URL? = nil, in directory: URL? = nil) {
+        guard let url = fileURL(for: atlasURL, in: directory),
               let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: url, options: [.atomic])
     }
 
-    static func clear() {
-        if let url = fileURL { try? FileManager.default.removeItem(at: url) }
+    static func clear(for atlasURL: URL? = nil, in directory: URL? = nil) {
+        if let url = fileURL(for: atlasURL, in: directory) {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 }

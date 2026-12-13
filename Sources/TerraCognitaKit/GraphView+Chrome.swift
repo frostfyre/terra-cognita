@@ -28,23 +28,25 @@ extension GraphView {
                 .ignoresSafeArea()
 
             Group {
-                if proRendererActive {
-                    // "Pro" path — Metal renderer. Bulk geometry on
-                    // the GPU, chrome (labels / halo / hover / puff /
-                    // hero images) as SwiftUI overlays. Takes the
-                    // same binding set as the Canvas path so every
-                    // interaction — radials, Connect, layout, fit —
-                    // works identically under the bolt.
+                if useMetalRenderer {
+                    // High-speed Metal renderer (default). Bulk geometry
+                    // on the GPU, halos & labels in a single consolidated
+                    // Canvas overlay. Reacts to `store.renderRevision`
+                    // and `filterRevision` in-place without tearing down
+                    // `MTKView` or reallocating GPU state.
                     GraphMetalView(
                         store: store,
                         selectedNodeID: $selectedNodeID,
                         pendingNewNode: $pendingNewNode,
                         visibleNodeFilter: visibleFilter,
+                        filterRevision: filterRevision,
                         onLongPressEmptyWorld: { worldPoint, screenPoint in
+                            radialTarget = nil
                             globalRadial = GlobalRadialTarget(
                                 world: worldPoint, screen: screenPoint)
                         },
                         onLongPressNode: { nodeID, screenPoint in
+                            globalRadial = nil
                             radialTarget = RadialTarget(nodeID: nodeID, point: screenPoint)
                         },
                         frameAllPulse: $frameAllPulse,
@@ -58,7 +60,10 @@ extension GraphView {
                             composerSeedID = sourceID
                             activeSheet = .addNode
                         },
-                        bridgeNodeIDs: bridgeNodeIDs
+                        bridgeNodeIDs: bridgeNodeIDs,
+                        duoPosture: duoPosture,
+                        isObscured: store.loadingCaption != nil || activeSheet == .templatePicker,
+                        onMetalUnavailable: { useMetalRenderer = false }
                     )
                 } else {
                     GraphCanvasView(
@@ -67,10 +72,12 @@ extension GraphView {
                         pendingNewNode: $pendingNewNode,
                         visibleNodeFilter: visibleFilter,
                         onLongPressEmptyWorld: { worldPoint, screenPoint in
+                            radialTarget = nil
                             globalRadial = GlobalRadialTarget(
                                 world: worldPoint, screen: screenPoint)
                         },
                         onLongPressNode: { nodeID, screenPoint in
+                            globalRadial = nil
                             radialTarget = RadialTarget(nodeID: nodeID, point: screenPoint)
                         },
                         frameAllPulse: $frameAllPulse,
@@ -80,28 +87,17 @@ extension GraphView {
                         highlightDepth: $highlightDepth,
                         connectingFromID: $connectingFromID,
                         onConnectDropEmpty: { sourceID, worldPoint in
-                            // Empty-canvas drop during Connect mode opens the
-                            // unified Add Node sheet seeded with a wikilink to
-                            // the source, spawning at the drop point. Connect
-                            // mode is cleared by the canvas before the
-                            // callback so the sheet doesn't compete for taps.
                             composerSpawnWorld = worldPoint
                             composerSeedID = sourceID
                             activeSheet = .addNode
                         },
                         bridgeNodeIDs: bridgeNodeIDs
                     )
+                    // Canvas fallback remounts on `renderRevision` to
+                    // flush cached SwiftUI GraphicsContext state cleanly.
+                    .id(store.renderRevision)
                 }
             }
-            // Force re-mount when the GraphStore signals a mutation
-            // that affects rendering (config / node attributes / etc).
-            // @Published propagation alone has been observed not to
-            // refresh this canvas subtree on settings save or inspector
-            // edits — the only reliable signal was atlas reload. The
-            // `.id(...)` tied to `renderRevision` tears down and
-            // rebuilds the canvas on every bump, guaranteeing a clean
-            // redraw with the new state.
-            .id(store.renderRevision)
             // Fade the current atlas out while the New Atlas sheet
             // is up so the user is building a fresh map against the
             // substrate, not visually mixing it with the loaded
@@ -111,15 +107,14 @@ extension GraphView {
                        value: activeSheet == .templatePicker)
 
             // Both radials fade + shrink back toward their anchor on
-            // dismiss. The bloom-out is internal to `RadialMenu`;
-            // these wrapper transitions handle the unmount step
-            // since the parent removes the view as soon as the
-            // target binding goes nil.
+            // dismiss. `duoPosture` keeps wheels off active hinge creases
+            // and inside narrow cover-screen bounds.
             if let target = radialTarget,
                let node = store.graph.nodes[target.nodeID] {
                 RadialMenu(
                     center: target.point,
                     actions: radialActions(for: node),
+                    duoPosture: duoPosture,
                     onCancel: { withAnimation(.easeOut(duration: 0.18)) { radialTarget = nil } }
                 )
                 .transition(.scale(scale: 0.55, anchor: .center)
@@ -130,6 +125,7 @@ extension GraphView {
                 RadialMenu(
                     center: target.screen,
                     actions: globalRadialActions(at: target),
+                    duoPosture: duoPosture,
                     onCancel: { withAnimation(.easeOut(duration: 0.18)) { globalRadial = nil } }
                 )
                 .transition(.scale(scale: 0.55, anchor: .center)
@@ -304,9 +300,20 @@ extension GraphView {
     /// for the per-node one). What stays here is navigation + the
     /// affordances the user wants at the periphery while reading:
     /// back / forward, mode, atlas, find, inspector.
+    /// True on compact-width viewports (standard iPhones and iPhone Duo's
+    /// folded outer cover display) so toolbar controls stay crisp and
+    /// uncrowded, expanding back to full text labels when unfolded.
+    private var isCompactToolbar: Bool {
+        #if os(iOS)
+        return hSizeClass == .compact
+        #else
+        return false
+        #endif
+    }
+
     @ViewBuilder
     var topBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: isCompactToolbar ? 6 : 8) {
             HStack(spacing: 2) {
                 Button {
                     navigateBack()
@@ -326,22 +333,44 @@ extension GraphView {
                 .disabled(!navigation.canGoForward)
                 .help("Forward (⌘])")
             }
-            modePill
+            if !isCompactToolbar {
+                modePill
+            }
             Spacer()
             atlasMenu
 
             Button {
+                frameAllPulse &+= 1
+            } label: {
+                if isCompactToolbar {
+                    Label("Fit", systemImage: "viewfinder")
+                        .labelStyle(.iconOnly)
+                } else {
+                    Label("Fit", systemImage: "viewfinder")
+                        .labelStyle(.iconOnly)
+                }
+            }
+            .keyboardShortcut("0", modifiers: .command)
+            .help(selectedNodeID != nil
+                  ? "Frame selected neighborhood (⌘0)"
+                  : "Frame entire graph to view (⌘0)")
+
+            Button {
                 showingSearch = true
             } label: {
-                Label("Find", systemImage: "magnifyingglass")
-                    .labelStyle(.titleAndIcon)
+                if isCompactToolbar {
+                    Label("Find", systemImage: "magnifyingglass")
+                        .labelStyle(.iconOnly)
+                } else {
+                    Label("Find", systemImage: "magnifyingglass")
+                        .labelStyle(.titleAndIcon)
+                }
             }
             .keyboardShortcut("f", modifiers: .command)
             .help("Find a node by name (⌘F)")
 
             audioToggleButton
             musicSuggestionButton
-            proRendererButton
 
             Button {
                 inspectorVisible.toggle()
@@ -356,60 +385,6 @@ extension GraphView {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(.thinMaterial)
-    }
-
-    /// "PRO" badge — the gate for the Metal renderer and the paywall
-    /// entry point. Three states:
-    ///   • not entitled        → unlit (dim). Tap opens the paywall.
-    ///   • entitled, renderer off → lit but idle (tinted). Tap turns it on.
-    ///   • entitled, renderer on  → lit/filled (yellow). Tap turns it off.
-    /// "Lit vs unlit" keys off `entitlements.isPro`; the filled/idle
-    /// distinction keys off `proRendererActive`, so a stale
-    /// `useProRenderer` still reads as locked when the entitlement is gone.
-    @ViewBuilder
-    var proRendererButton: some View {
-        Button {
-            if entitlements.isPro {
-                useProRenderer.toggle()
-            } else {
-                activeSheet = .paywall
-            }
-        } label: {
-            Text("PRO")
-                .font(.caption2.weight(.bold))
-                .tracking(0.5)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .foregroundStyle(proBadgeForeground)
-                .background(
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(proRendererActive ? Color.yellow : Color.clear)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .strokeBorder(entitlements.isPro ? Color.yellow : Color.secondary,
-                                      lineWidth: 1)
-                )
-                .opacity(entitlements.isPro ? 1.0 : 0.55)
-        }
-        .help(proButtonHelp)
-    }
-
-    /// Foreground for the PRO badge: dark text on the yellow fill when
-    /// the renderer is active, yellow text when owned-but-idle, muted
-    /// when locked.
-    private var proBadgeForeground: Color {
-        if proRendererActive { return .black }
-        return entitlements.isPro ? .yellow : .secondary
-    }
-
-    private var proButtonHelp: String {
-        if !entitlements.isPro {
-            return "Unlock the Pro renderer (Metal) — much higher fps on large atlases"
-        }
-        return proRendererActive
-            ? "Pro renderer (Metal) on. Tap to return to the Canvas renderer."
-            : "Pro renderer (Metal) off. Tap to switch to it."
     }
 
     /// Atlas-suggested music affordance. Appears as a subtle music
@@ -473,11 +448,6 @@ extension GraphView {
     @ViewBuilder
     var hiddenShortcuts: some View {
         Group {
-            Button("") {
-                frameAllPulse &+= 1
-            }
-            .keyboardShortcut("0", modifiers: .command)
-
             // Both shortcuts open the unified Add Node sheet. ⌘N seeds
             // a connection to the current selection; ⌘⇧N opens unseeded
             // — useful when you want a standalone node from text capture.
@@ -544,6 +514,15 @@ extension GraphView {
                 Label("Atlas Settings…", systemImage: "gearshape")
             }
             .disabled(!store.canIngest)
+
+            Button {
+                useMetalRenderer.toggle()
+            } label: {
+                Label(
+                    useMetalRenderer ? "Renderer: Metal (High Speed)" : "Renderer: Canvas (Standard)",
+                    systemImage: useMetalRenderer ? "bolt.fill" : "bolt.slash"
+                )
+            }
 
             Button {
                 activeSheet = .about

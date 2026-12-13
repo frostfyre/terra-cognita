@@ -149,6 +149,28 @@ struct AtlasSettingsSheet: View {
                     #endif
             }
             ColorPicker("Color", selection: $draft.types[idx].color, supportsOpacity: false)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(JewelPalette.allSwatches) { swatch in
+                        Button {
+                            draft.types[idx].color = swatch.color
+                        } label: {
+                            Circle()
+                                .fill(swatch.color)
+                                .frame(width: 20, height: 20)
+                                .overlay {
+                                    if draft.types[idx].color == swatch.color {
+                                        Circle()
+                                            .strokeBorder(.white, lineWidth: 2)
+                                    }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .help(swatch.name.capitalized)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
             LabeledContent("Folder") {
                 TextField("optional", text: Binding(
                     get: { draft.types[idx].folder ?? "" },
@@ -344,9 +366,10 @@ struct AtlasSettingsSheet: View {
     }
 
     private func addType() {
+        let swatch = JewelPalette.typeRotation[userTypes.count % JewelPalette.typeRotation.count]
         let new = AtlasConfig.TypeSpec(
             name: "new-type",
-            color: .blue,
+            color: swatch,
             icon: "circle.fill",
             folder: nil
         )

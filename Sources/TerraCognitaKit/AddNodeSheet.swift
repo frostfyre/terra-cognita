@@ -455,7 +455,9 @@ struct AddNodeSheet: View {
         } else {
             sourceText = text
         }
-        let result = await intel.runCapture(text: sourceText, graph: store.graph)
+        let result = await intel.runCapture(text: sourceText,
+                                            graph: store.graph,
+                                            config: store.config)
         if let result {
             constellation = result
             Haptics.tap(.medium)

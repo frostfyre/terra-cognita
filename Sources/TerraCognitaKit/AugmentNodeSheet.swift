@@ -148,7 +148,7 @@ struct AugmentNodeSheet: View {
             AugmentFlowLayout(spacing: 6) {
                 ForEach(NodeIntelligence.Operation.allCases) { op in
                     Button {
-                        ai.runOperation(op, node: node, graph: store.graph)
+                        ai.runOperation(op, node: node, graph: store.graph, config: store.config)
                     } label: {
                         Label(op.rawValue, systemImage: op.icon)
                             .font(.caption)
@@ -238,11 +238,11 @@ struct AugmentNodeSheet: View {
             Task {
                 let fetched = await WebEnrichment.shared.fetchText(from: url)
                 let resolved = (fetched?.isEmpty == false) ? fetched! : text
-                ai.runAugment(node: node, newText: resolved, graph: store.graph)
+                ai.runAugment(node: node, newText: resolved, graph: store.graph, config: store.config)
             }
             return
         }
-        ai.runAugment(node: node, newText: text, graph: store.graph)
+        ai.runAugment(node: node, newText: text, graph: store.graph, config: store.config)
     }
 
     private func urlFrom(_ text: String) -> URL? {

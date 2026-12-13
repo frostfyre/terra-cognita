@@ -124,34 +124,34 @@ struct Template: Identifiable {
 // MARK: - Type vocabularies
 
 private let continuityCoreTypes: [AtlasConfig.TypeSpec] = [
-    .init(name: "person",      color: .cyan,   icon: "person.fill",     folder: "people"),
-    .init(name: "concept",     color: .yellow, icon: "lightbulb.fill",  folder: "concepts"),
-    .init(name: "institution", color: .mint,   icon: "building.2.fill", folder: "institutions"),
-    .init(name: "event",       color: .orange, icon: "calendar",        folder: "events"),
-    .init(name: "work",        color: .pink,   icon: "book.fill",       folder: "works"),
+    .init(name: "person",      color: JewelPalette.sapphire, icon: "person.fill",     folder: "people"),
+    .init(name: "concept",     color: JewelPalette.topaz,    icon: "lightbulb.fill",  folder: "concepts"),
+    .init(name: "institution", color: JewelPalette.emerald,  icon: "building.2.fill", folder: "institutions"),
+    .init(name: "event",       color: JewelPalette.garnet,   icon: "calendar",        folder: "events"),
+    .init(name: "work",        color: JewelPalette.ruby,     icon: "book.fill",       folder: "works"),
 ]
 
 private let worldbuildTypes: [AtlasConfig.TypeSpec] = [
-    .init(name: "character",   color: .cyan,    icon: "person.fill",         folder: "characters"),
-    .init(name: "faction",     color: .indigo,  icon: "person.3.fill",       folder: "factions"),
-    .init(name: "place",       color: .mint,    icon: "mappin.and.ellipse",  folder: "places"),
-    .init(name: "myth",        color: .purple,  icon: "sparkles",            folder: "myths"),
-    .init(name: "institution", color: .teal,    icon: "building.2.fill",     folder: "institutions"),
-    .init(name: "theme",       color: .yellow,  icon: "lightbulb.fill",      folder: "themes"),
-    .init(name: "artifact",    color: .brown,   icon: "shippingbox.fill",    folder: "artifacts"),
+    .init(name: "character",   color: JewelPalette.sapphire,    icon: "person.fill",         folder: "characters"),
+    .init(name: "faction",     color: JewelPalette.lapis,       icon: "person.3.fill",       folder: "factions"),
+    .init(name: "place",       color: JewelPalette.emerald,     icon: "mappin.and.ellipse",  folder: "places"),
+    .init(name: "myth",        color: JewelPalette.amethyst,    icon: "sparkles",            folder: "myths"),
+    .init(name: "institution", color: JewelPalette.tourmaline,  icon: "building.2.fill",     folder: "institutions"),
+    .init(name: "theme",       color: JewelPalette.topaz,       icon: "lightbulb.fill",      folder: "themes"),
+    .init(name: "artifact",    color: JewelPalette.smokyQuartz, icon: "shippingbox.fill",    folder: "artifacts"),
 ]
 
 private let projectMarkdownTypes: [AtlasConfig.TypeSpec] = [
-    .init(name: "note",        color: .cyan,    icon: "doc.text.fill",       folder: "notes"),
-    .init(name: "concept",     color: .yellow,  icon: "lightbulb.fill",      folder: "concepts"),
-    .init(name: "reference",   color: .indigo,  icon: "link",                folder: "references"),
+    .init(name: "note",        color: JewelPalette.sapphire,    icon: "doc.text.fill",       folder: "notes"),
+    .init(name: "concept",     color: JewelPalette.topaz,       icon: "lightbulb.fill",      folder: "concepts"),
+    .init(name: "reference",   color: JewelPalette.amethyst,    icon: "link",                folder: "references"),
 ]
 
 private let projectCodeTypes: [AtlasConfig.TypeSpec] = [
-    .init(name: "module",      color: .cyan,   icon: "shippingbox.fill",            folder: "modules"),
-    .init(name: "class",       color: .mint,   icon: "square.stack.3d.up.fill",     folder: "classes"),
-    .init(name: "function",    color: .yellow, icon: "function",                    folder: "functions"),
-    .init(name: "dependency",  color: .indigo, icon: "arrow.triangle.merge",        folder: "dependencies"),
+    .init(name: "module",      color: JewelPalette.sapphire,   icon: "shippingbox.fill",            folder: "modules"),
+    .init(name: "class",       color: JewelPalette.emerald,    icon: "square.stack.3d.up.fill",     folder: "classes"),
+    .init(name: "function",    color: JewelPalette.topaz,      icon: "function",                    folder: "functions"),
+    .init(name: "dependency",  color: JewelPalette.lapis,      icon: "arrow.triangle.merge",        folder: "dependencies"),
 ]
 
 // MARK: - Era taxonomies

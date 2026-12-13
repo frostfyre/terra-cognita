@@ -29,7 +29,11 @@ extension NodeInspectorView {
             if ai.activity == .running {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
-                    Text("Thinking…").font(.caption).foregroundStyle(.secondary)
+                    let isStreaming = ai.messages.last?.role == .assistant
+                        && !(ai.messages.last?.content.isEmpty ?? true)
+                    Text(isStreaming ? "Streaming on device…" : "Thinking on device…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     Spacer()
                     Button("Cancel") { ai.cancel() }
                         .buttonStyle(.borderless)
@@ -86,7 +90,9 @@ extension NodeInspectorView {
                                         ai.explainRelationship(
                                             to: other,
                                             relationshipType: edge.relationshipType,
-                                            currentNode: node
+                                            currentNode: node,
+                                            graph: store.graph,
+                                            config: store.config
                                         )
                                     } label: {
                                         Text(other.label)
@@ -181,7 +187,7 @@ extension NodeInspectorView {
     func sendFollowup() {
         let q = followupDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, let node = store.graph.nodes[nodeID] else { return }
-        ai.ask(q, currentNode: node)
+        ai.ask(q, currentNode: node, graph: store.graph, config: store.config)
         followupDraft = ""
     }
 
@@ -198,14 +204,16 @@ extension NodeInspectorView {
                     .textSelection(.enabled)
             }
         case .assistant:
-            HStack {
-                Text(message.content)
-                    .font(.callout)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.purple.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
-                    .textSelection(.enabled)
-                Spacer(minLength: 24)
+            if !message.content.isEmpty {
+                HStack {
+                    Text(message.content)
+                        .font(.callout)
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.purple.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+                        .textSelection(.enabled)
+                    Spacer(minLength: 24)
+                }
             }
         case .system:
             Text(message.content)

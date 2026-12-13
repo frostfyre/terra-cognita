@@ -6,8 +6,8 @@ works, and concepts — as the primary work surface. Navigable,
 queryable, AI-augmented, and meant to feel like *moving through a
 place* rather than reading a document.
 
-**Terra Cognita 1.0 has shipped on the App Store for iOS and macOS.**
-Product site: [terra-cognita.app](https://terra-cognita.app/).
+**Terra Cognita 1.1 — Free for everyone, zero in-app purchases, on iOS, iPadOS, and macOS.**
+App Store: [Terra Cognita Atlas](https://apps.apple.com/app/id6775310562) · Product site: [terra-cognita.app](https://terra-cognita.app/).
 
 See [`DESIGN.md`](DESIGN.md) for the unified design document
 (modes, lenses, layouts, vocabulary, product direction),
@@ -27,10 +27,11 @@ document and is kept for historical context.
 ## Status
 
 **Shipped — v1.0 live on the App Store for iOS and macOS.** All three
-targets debug + release green; release-build performance solid through
-hundreds of nodes / thousands of edges on the heritage atlas, and an
-order of magnitude beyond that on the Pro Metal renderer. Foundation
-Models AI features require macOS 26 / iOS 26.
+targets debug + release green; the GPU-instanced Metal renderer is
+enabled by default for all users (with a standard SwiftUI Canvas
+fallback in the Atlas menu). Foundation Models AI features require
+macOS 26 / iOS 26; iPhone Duo hinge/fold adaptations activate on
+iOS 27.1+.
 
 - **TerraCognita-macOS** — macOS 14+ `.app`, hardened runtime + app-sandbox
   entitlement (mic + user-selected files + app-scope bookmarks)
@@ -66,16 +67,14 @@ Models AI features require macOS 26 / iOS 26.
   + offset + algorithm + no-overlap survive relaunch
 - Degree-scaled node radii (5–64 band) in both renderers
 
-**Pro renderer (Terra Cognita Pro)**
-- **Metal "bolt" renderer** — GPU-instanced draws for an
-  order-of-magnitude fps gain on large atlases, with labels, halos,
-  and hero images layered as SwiftUI overlays. Canvas-parity
-  visuals including curved gradient edges.
-- Toggled from the toolbar bolt button; device-wide preference.
-- Unlocked by the app's single one-time in-app purchase via StoreKit,
-  with an obvious, feedback-giving Restore Purchases flow.
-- Honors the DESIGN.md guardrail: **Pro gates compute, never data** —
-  the full atlas stays usable on the free Canvas renderer at any size.
+**High-speed Metal renderer (default)**
+- **GPU-instanced Metal renderer** — enabled by default for all users,
+  with GPU-evaluated quadratic-Bézier edges, `half`-precision shaders,
+  Display P3 color space, adaptive ProMotion 120 Hz / 30 Hz cadence,
+  Low Power Mode & Reduce Motion awareness, and a consolidated SwiftUI
+  `Canvas` overlay for labels, halos, and hero images.
+- Toggleable between Metal and standard Canvas from the Atlas menu;
+  automatically falls back to Canvas if Metal is unavailable.
 
 **Audio (fully integrated)**
 - **Chime sonification** — on node selection, chimes ring per
@@ -261,8 +260,8 @@ Models AI features require macOS 26 / iOS 26.
   with count badges / Systems) · View ▸ (Inspector toggle / Private
   toggle / Fit to window / Hops ▸).
 - The toolbar collapsed accordingly to the high-frequency items:
-  Back · Forward · Mode pill · Atlas menu · Find · Inspector toggle,
-  plus the audio and Pro-renderer controls.
+  Back · Forward · Mode pill · Atlas menu · Fit · Find · Audio ·
+  Inspector toggle.
   Keyboard shortcuts ⌘N / ⌘⇧N / ⌘0 are preserved via invisible catchers.
 
 **Edge editing & creation**
@@ -375,10 +374,10 @@ require macOS 26 / iOS 26 (Foundation Models).
 |--------------------------|---------------------------------------------------|
 | Back / Forward           | Chevrons · ⌘[ / ⌘]                                |
 | Mode pill                | Current mode (Continuity / Worldbuild / Archaeology) |
-| Atlas menu               | Folder icon → Open / Create New / Recent / Import GEXF / Settings |
+| Atlas menu               | Folder icon → Open / Create New / Recent / Import GEXF / Settings / Renderer |
+| Fit                      | Viewfinder · ⌘0                                   |
 | Find                     | Magnifier · ⌘F                                    |
 | Audio                    | Music note → chime toggle / soundtrack            |
-| Pro renderer             | Bolt → Metal renderer toggle (Pro)                |
 | Show/hide info panel     | Sidebar · ⌘I                                      |
 
 ### Radial menus (long-press)
@@ -435,12 +434,11 @@ terra-cognita/
 │   │   ├── GraphView+Radial.swift       — Per-node + global radial action builders
 │   │   ├── GraphView+Chrome.swift       — canvasStack / topBar / atlasMenu / banners
 │   │   ├── GraphCanvasView.swift        — Canvas renderer; gestures; layout pipeline
-│   │   ├── Metal/                       — Pro "bolt" renderer (GraphMetalView,
-│   │   │                                  GraphRenderer, shaders, SwiftUI overlays
-│   │   │                                  for labels / halos / hero images)
+│   │   ├── Metal/                       — Default high-speed Metal renderer (GraphMetalView,
+│   │   │                                  GraphRenderer, shaders, GraphEffectsOverlay,
+│   │   │                                  GraphHeroImagesOverlay, spatial hit-test grid)
+│   │   ├── DuoSupport.swift             — iPhone Duo fold/hinge posture & ArrangementView
 │   │   ├── GraphStore.swift             — @MainActor graph state; atlas I/O; ingestion
-│   │   ├── EntitlementStore.swift       — StoreKit Pro entitlement + product load
-│   │   ├── PaywallSheet.swift           — Terra Cognita Pro purchase / restore sheet
 │   │   ├── AudioEngine.swift            — AVAudioEngine chime playback (.ambient, mixes)
 │   │   ├── ChimeSonifier.swift          — Selection → chime sequence mapping
 │   │   ├── ChimeScale.swift             — Type/color → pitch scale
@@ -491,10 +489,9 @@ terra-cognita/
 │   │   └── Resources/miyazaki-vault/    — Bundled demo atlas (folder name preserved)
 │   ├── TerraCognita/                    — Dev exec @main shell
 ├── Tests/
-│   └── TerraCognitaKitTests/   — 61 tests across 8 suites (parsers,
-│                                  editors, config reconcile, chime
-│                                  scale, integration round-trips)
-├── Products.storekit            — StoreKit config (Terra Cognita Pro IAP)
+│   └── TerraCognitaKitTests/   — Unit & integration suites (parsers,
+│                                  editors, layout, Metal/Duo, AI/semantic,
+│                                  config reconcile, chime scale, lifecycle)
 ├── fastlane/                    — Release automation
 ├── index.html / join/ / privacy.html / support.html / Legal/ — terra-cognita.app site
 ├── Design/DESIGN.md             — Original vision document
@@ -527,9 +524,9 @@ The phased plan in [`PLAN.md`](PLAN.md) is complete through 1.0:
   multi-turn refinement, per-node deepen, Wikipedia enrichment.
 - **Phase 4.8** *(landed)* — TestFlight cut, then App Store release
   on iOS and macOS.
-- **Phase 5** *(landed in part)* — Pro tier shipped as the Metal
-  renderer IAP (compute, never data). Sync / cloud AI / background
-  workers remain future ideas.
+- **Phase 5** *(future)* — Sync / cloud AI / background workers remain
+  future ideas. The high-speed Metal renderer is included free for all
+  users (no IAPs).
 - **Audio identity layer** *(landed)* — chime sonification +
   per-atlas MusicKit binding, opt-in by default. The ambient
   generative bed is the one remaining layer (see Potential future

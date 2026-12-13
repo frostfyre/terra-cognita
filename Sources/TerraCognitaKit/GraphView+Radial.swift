@@ -20,7 +20,7 @@ extension GraphView {
             id: "open",
             label: "Open",
             systemImage: "doc.text",
-            tint: .blue
+            tint: JewelPalette.sapphire
         ) {
             selectedNodeID = node.id
             inspectorVisible = true
@@ -32,7 +32,7 @@ extension GraphView {
                 id: "connect",
                 label: "Connect",
                 systemImage: "point.topleft.down.to.point.bottomright.curvepath",
-                tint: .yellow
+                tint: JewelPalette.topaz
             ) {
                 // Arm spatial Connect mode. The canvas's tap handler
                 // takes over from here — next tap on a node creates an
@@ -49,7 +49,7 @@ extension GraphView {
             id: "ai",
             label: "AI",
             systemImage: "sparkles",
-            tint: .indigo,
+            tint: JewelPalette.amethyst,
             children: aiSubActions(for: node)
         ))
 
@@ -58,7 +58,7 @@ extension GraphView {
                 id: "edit",
                 label: "Edit",
                 systemImage: "pencil",
-                tint: .orange,
+                tint: JewelPalette.garnet,
                 children: editSubActions(for: node)
             ))
         }
@@ -67,7 +67,7 @@ extension GraphView {
             id: "center",
             label: "Center",
             systemImage: "scope",
-            tint: .teal
+            tint: JewelPalette.tourmaline
         ) {
             selectedNodeID = node.id
             radialTarget = nil
@@ -77,7 +77,7 @@ extension GraphView {
             id: "hops",
             label: "Hops",
             systemImage: "dot.radiowaves.left.and.right",
-            tint: .pink,
+            tint: JewelPalette.ruby,
             children: hopsSubActions(onPick: { radialTarget = nil })
         ))
 
@@ -98,31 +98,31 @@ extension GraphView {
                 id: "ai-connect",
                 label: "Connections",
                 systemImage: NodeIntelligence.Operation.suggestConnect.icon,
-                tint: .indigo
+                tint: JewelPalette.amethyst
             ) { dispatch(.suggestConnect) },
             RadialMenu.Action(
                 id: "ai-links",
                 label: "Find links",
                 systemImage: NodeIntelligence.Operation.findLinks.icon,
-                tint: .indigo
+                tint: JewelPalette.amethyst
             ) { dispatch(.findLinks) },
             RadialMenu.Action(
                 id: "ai-era",
                 label: "Suggest era",
                 systemImage: NodeIntelligence.Operation.suggestEra.icon,
-                tint: .indigo
+                tint: JewelPalette.amethyst
             ) { dispatch(.suggestEra) },
             RadialMenu.Action(
                 id: "ai-concepts",
                 label: "Concepts",
                 systemImage: NodeIntelligence.Operation.extractConcepts.icon,
-                tint: .indigo
+                tint: JewelPalette.amethyst
             ) { dispatch(.extractConcepts) },
             RadialMenu.Action(
                 id: "ai-rewrite",
                 label: "Rewrite",
                 systemImage: NodeIntelligence.Operation.rewriteConcise.icon,
-                tint: .indigo
+                tint: JewelPalette.amethyst
             ) { dispatch(.rewriteConcise) },
         ]
     }
@@ -142,19 +142,19 @@ extension GraphView {
                 id: "edit-type",
                 label: "Type",
                 systemImage: "tag",
-                tint: .orange
+                tint: JewelPalette.garnet
             ) { openInspector() },
             RadialMenu.Action(
                 id: "edit-era",
                 label: "Era",
                 systemImage: "calendar.badge.clock",
-                tint: .orange
+                tint: JewelPalette.garnet
             ) { openInspector() },
             RadialMenu.Action(
                 id: "edit-body",
                 label: "Body",
                 systemImage: "text.alignleft",
-                tint: .orange
+                tint: JewelPalette.garnet
             ) {
                 selectedNodeID = node.id
                 inspectorVisible = true
@@ -165,7 +165,7 @@ extension GraphView {
                 id: "edit-merge",
                 label: "Merge…",
                 systemImage: "arrow.triangle.merge",
-                tint: .orange
+                tint: JewelPalette.garnet
             ) {
                 selectedNodeID = node.id
                 inspectorVisible = true
@@ -176,7 +176,7 @@ extension GraphView {
                 id: "edit-delete",
                 label: "Delete",
                 systemImage: "trash",
-                tint: .red
+                tint: JewelPalette.garnet
             ) {
                 _ = store.deleteNode(node.id)
                 if selectedNodeID == node.id { selectedNodeID = nil }
@@ -196,7 +196,7 @@ extension GraphView {
                 id: "hops-\(depth)",
                 label: "\(depth) hop\(depth == 1 ? "" : "s")",
                 systemImage: "\(depth).circle",
-                tint: .pink,
+                tint: JewelPalette.ruby,
                 isChecked: highlightDepth == depth
             ) {
                 highlightDepth = depth
@@ -216,28 +216,28 @@ extension GraphView {
                 id: "g-add",
                 label: "Add",
                 systemImage: "plus.circle",
-                tint: .green,
+                tint: JewelPalette.emerald,
                 children: addSubActions(at: target)
             ),
             RadialMenu.Action(
                 id: "g-layout",
                 label: "Layout",
                 systemImage: "point.3.connected.trianglepath.dotted",
-                tint: .blue,
+                tint: JewelPalette.sapphire,
                 children: layoutSubActions()
             ),
             RadialMenu.Action(
                 id: "g-lens",
                 label: "Lens",
                 systemImage: "camera.aperture",
-                tint: .indigo,
+                tint: JewelPalette.amethyst,
                 children: lensSubActions()
             ),
             RadialMenu.Action(
                 id: "g-view",
                 label: "View",
                 systemImage: "rectangle.on.rectangle",
-                tint: .teal,
+                tint: JewelPalette.tourmaline,
                 children: viewSubActions()
             ),
         ]
@@ -249,7 +249,7 @@ extension GraphView {
                 id: "add-node",
                 label: "Add node",
                 systemImage: "circle.dashed.inset.filled",
-                tint: .green
+                tint: JewelPalette.emerald
             ) {
                 globalRadial = nil
                 guard store.canIngest else { return }
@@ -265,7 +265,7 @@ extension GraphView {
                 id: "add-recipe",
                 label: "Recipe",
                 systemImage: "wand.and.stars",
-                tint: .green
+                tint: JewelPalette.emerald
             ) {
                 globalRadial = nil
                 activeSheet = .importRecipe
@@ -283,7 +283,7 @@ extension GraphView {
                 id: "layout-\(algo.rawValue)",
                 label: algo.displayName,
                 systemImage: algo.systemImage,
-                tint: .blue,
+                tint: JewelPalette.sapphire,
                 isChecked: layoutAlgorithm == algo
             ) {
                 if algo.isImplemented {
@@ -296,7 +296,7 @@ extension GraphView {
             id: "layout-no-overlap",
             label: "No overlap",
             systemImage: "rectangle.dashed",
-            tint: .blue,
+            tint: JewelPalette.sapphire,
             isChecked: noOverlap
         ) {
             noOverlap.toggle()
@@ -319,7 +319,7 @@ extension GraphView {
                 id: "lens-\(i)",
                 label: labelText,
                 systemImage: lens.icon,
-                tint: .indigo,
+                tint: JewelPalette.amethyst,
                 isChecked: activeLens == lens
             ) {
                 activeLens = lens
@@ -337,7 +337,7 @@ extension GraphView {
                 id: "view-inspector",
                 label: "Inspector",
                 systemImage: inspectorVisible ? "sidebar.right" : "sidebar.squares.right",
-                tint: .teal,
+                tint: JewelPalette.tourmaline,
                 isChecked: inspectorVisible
             ) {
                 inspectorVisible.toggle()
@@ -347,7 +347,7 @@ extension GraphView {
                 id: "view-private",
                 label: "Private",
                 systemImage: showPrivate ? "eye.fill" : "eye.slash",
-                tint: .teal,
+                tint: JewelPalette.tourmaline,
                 isChecked: showPrivate
             ) {
                 showPrivate.toggle()
@@ -357,7 +357,7 @@ extension GraphView {
                 id: "view-fit",
                 label: "Fit",
                 systemImage: "viewfinder",
-                tint: .teal
+                tint: JewelPalette.tourmaline
             ) {
                 frameAllPulse &+= 1
                 globalRadial = nil
@@ -366,7 +366,7 @@ extension GraphView {
                 id: "view-hops",
                 label: "Hops",
                 systemImage: "dot.radiowaves.left.and.right",
-                tint: .pink,
+                tint: JewelPalette.ruby,
                 children: hopsSubActions(onPick: { globalRadial = nil })
             ),
         ]

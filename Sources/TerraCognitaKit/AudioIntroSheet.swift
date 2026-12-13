@@ -72,8 +72,8 @@ struct AudioIntroSheet: View {
             .padding(.horizontal, 32)
             .padding(.bottom, 28)
         }
-        .frame(minWidth: 360, idealWidth: 420, maxWidth: 460)
         #if os(macOS)
+        .frame(minWidth: 360, idealWidth: 420, maxWidth: 460)
         .frame(minHeight: 420, idealHeight: 480)
         #endif
         .background(.regularMaterial)

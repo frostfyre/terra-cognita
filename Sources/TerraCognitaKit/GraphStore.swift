@@ -55,11 +55,14 @@ public final class GraphStore: ObservableObject {
     /// arrives while it's still sleeping.
     private var deferredFinishTask: Task<Void, Never>?
 
-    /// Floor for how long the loading surface stays up before fading.
-    /// 5 s gives the cold-start splash artwork / glyph + caption room
-    /// to register (and to be captured for App Store screenshots),
-    /// then the existing 2 s ease-out begins.
-    private static let minimumLoadingDuration: TimeInterval = 5.0
+    /// Default floor for how long the loading surface stays up before fading.
+    /// 1.2 s keeps the cold-start splash artwork / glyph + caption from
+    /// flashing by on fast Metal loads while keeping launch snappy before
+    /// the 2 s ease-out begins.
+    static let defaultMinimumLoadingDuration: TimeInterval = 1.2
+
+    /// Per-instance minimum loading duration (injectable for fast unit tests).
+    var minimumLoadingDuration: TimeInterval = GraphStore.defaultMinimumLoadingDuration
 
     /// Flipped to true the first time the loading surface dismisses.
     /// After that, `startLoadingPresentation()` becomes a no-op so
@@ -109,12 +112,16 @@ public final class GraphStore: ObservableObject {
     @Published var layoutSettleTick: Int = 0
 
     /// Most-recent world-space node positions, mirrored from the
-    /// active layout pass so off-canvas renderers (the Metal "Pro"
-    /// path) can draw without re-running force-direction. Written by
-    /// `GraphCanvasView.rebuildLayoutPipeline` after each settle.
+    /// active layout pass so renderers can swap or remount (e.g.
+    /// folding/unfolding iPhone Duo) without re-running force-direction.
     /// Plain stored property — readers re-fetch on `renderRevision`
     /// bumps, so it doesn't need its own publish channel.
     var nodePositions: [String: CGPoint] = [:]
+
+    /// Most-recent camera state (pan + zoom) carried in memory across
+    /// transient remounts such as iPhone Duo fold/unfold transitions
+    /// or renderer switches, preventing a jarring snap back to origin.
+    var lastCamera: GraphRenderer.Camera? = nil
 
     /// Begin (or restart) the loading-caption rotation. Idempotent
     /// per load — calling twice cancels the previous rotator.
@@ -184,8 +191,8 @@ public final class GraphStore: ObservableObject {
     /// floor is met so the splash/glyph never flashes by.
     func finishLoadingPresentation() {
         let elapsed = loadingStartedAt
-            .map { Date().timeIntervalSince($0) } ?? Self.minimumLoadingDuration
-        let remaining = Self.minimumLoadingDuration - elapsed
+            .map { Date().timeIntervalSince($0) } ?? minimumLoadingDuration
+        let remaining = minimumLoadingDuration - elapsed
 
         if remaining > 0 {
             deferredFinishTask?.cancel()
@@ -349,13 +356,22 @@ public final class GraphStore: ObservableObject {
                                      hadExplicitConfig: hadExplicit)
     }
 
+    /// Currently in-flight atlas load task. Cancelled automatically if
+    /// the user switches to a different folder before a large load finishes
+    /// so a slow stale load can never clobber a newer selection.
+    private var activeLoadTask: Task<Void, Never>?
+
     /// Load an atlas from a user-chosen folder URL. Manages the
     /// security-scoped resource, saves a current-atlas bookmark, and
     /// touches the recent-atlases library.
-    func load(from url: URL, fromBookmark: Bool = false) {
+    @discardableResult
+    func load(from url: URL,
+              fromBookmark: Bool = false,
+              persistToUserDefaults: Bool = true) -> Task<Void, Never> {
+        activeLoadTask?.cancel()
         let didStart = url.startAccessingSecurityScopedResource()
         startLoadingPresentation()
-        Task {
+        let task = Task {
             defer { if didStart { url.stopAccessingSecurityScopedResource() } }
             do {
                 // Load the config first so the loader's extractor
@@ -365,20 +381,16 @@ public final class GraphStore: ObservableObject {
                 let (g, diag) = try await Task.detached(priority: .userInitiated) {
                     try Self.coordinatedLoad(at: url, config: cfg)
                 }.value
+                guard !Task.isCancelled else { return }
+                // Clear previous atlas layout + camera so switching folders
+                // never inherits positions or framing from the old graph.
+                self.nodePositions = [:]
+                self.lastCamera = nil
                 self.graph = g
-                // Reconcile the type list against the types actually
-                // present in the loaded network, so Atlas Settings +
-                // the lens picker reflect what's on screen rather than
-                // the `.default` sample ontology for config-less atlases.
                 self.config = Self.reconciledConfig(base: cfg,
                                                     hadExplicit: explicitCfg != nil,
                                                     graph: g)
                 if g.nodes.isEmpty {
-                    // Explain *why* the load came back empty so the
-                    // user can act — most often this is a wrong-folder
-                    // pick on iOS (parent of the actual atlas) or a
-                    // sandbox failure if the picker URL didn't grant
-                    // recursive read access.
                     if diag.enumeratorFailed {
                         self.loadStatus = "Couldn't read \(url.lastPathComponent) — folder access was denied. Try picking the folder again."
                     } else if diag.itemsWalked == 0 {
@@ -388,28 +400,29 @@ public final class GraphStore: ObservableObject {
                     } else {
                         self.loadStatus = "Loaded 0 nodes from \(url.lastPathComponent) — walked \(diag.itemsWalked) items, \(diag.mdFilesFound) .md files but none parsed."
                     }
-                    // Empty load → the auto-frame branch in GraphView
-                    // (wasEmpty && newCount > 0) won't fire, so the
-                    // overlay would hang. Clear now.
+                    self.bumpRenderRevision()
                     self.finishLoadingPresentation()
                 } else {
                     self.loadStatus = "Loaded \(g.nodes.count) nodes / \(g.edges.count) edges from \(url.lastPathComponent)"
                     self.loadCompletedTick &+= 1
                 }
                 self.writableAtlasURL = url
-                if !fromBookmark {
-                    AtlasBookmark.save(url)
+                if persistToUserDefaults {
+                    if !fromBookmark {
+                        AtlasBookmark.save(url)
+                    }
+                    self.library.touch(url,
+                                       nodeCount: g.nodes.count,
+                                       edgeCount: g.edges.count)
+                    self.library.save()
                 }
-                self.library.touch(url,
-                                   nodeCount: g.nodes.count,
-                                   edgeCount: g.edges.count)
-                self.library.save()
                 // Fire-and-forget sweep of stale `.bak` snapshots so the
                 // atlas folder doesn't accumulate them indefinitely.
                 // AtlasEditor writes one `.bak` per file on first edit per
                 // session — that's a safety rail, not an archival history.
                 Self.cleanupStaleBackups(in: url)
             } catch {
+                guard !Task.isCancelled else { return }
                 self.loadStatus = "Couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
                 self.writableAtlasURL = nil
                 // Load failed → no canvas-frame-settle will arrive
@@ -417,6 +430,8 @@ public final class GraphStore: ObservableObject {
                 self.finishLoadingPresentation()
             }
         }
+        activeLoadTask = task
+        return task
     }
 
     /// Open a recent-atlases library entry. Resolves the saved bookmark
@@ -656,6 +671,22 @@ public final class GraphStore: ObservableObject {
         } catch {
             return error.localizedDescription
         }
+    }
+
+    /// Hydrate `markdownContent` on demand for a node whose body was deferred
+    /// during large-atlas loading (`AtlasLoader.lazyBodyThreshold`). Caches
+    /// the loaded body back onto `graph.nodes[nodeID]` so subsequent reads
+    /// (inspector, AI ops, editing) are instant.
+    @discardableResult
+    func loadMarkdownContentIfNeeded(for nodeID: String) -> String? {
+        guard var node = graph.nodes[nodeID] else { return nil }
+        if let existing = node.markdownContent { return existing }
+        guard let loaded = node.resolvedMarkdownContent(atlasURL: writableAtlasURL) else {
+            return nil
+        }
+        node.markdownContent = loaded
+        graph.nodes[nodeID] = node
+        return loaded
     }
 
     /// Replace the body of an existing node with `newBody`. Frontmatter
@@ -1300,7 +1331,7 @@ public final class GraphStore: ObservableObject {
 
         // 1. Append loser's body to winner's body (file write).
         if let winnerPath = winner.filePath,
-           let loserBody = loser.markdownContent,
+           let loserBody = loser.resolvedMarkdownContent(atlasURL: atlasURL),
            let winnerRaw = try? String(contentsOf: URL(fileURLWithPath: winnerPath), encoding: .utf8) {
             let (fm, winnerBody) = AtlasEditor.splitFrontMatter(winnerRaw)
             let (_, loserBodyStripped) = AtlasEditor.splitFrontMatter(loserBody)
@@ -1541,10 +1572,13 @@ public final class GraphStore: ObservableObject {
     /// source file. After write, the new atlas is loaded as usual.
     func importGEXFDocument(_ document: GEXFImporter.Document, into destination: URL) {
         let didStart = destination.startAccessingSecurityScopedResource()
+        loadStatus = "Writing \(document.nodes.count) nodes to \(destination.lastPathComponent)…"
         Task {
             defer { if didStart { destination.stopAccessingSecurityScopedResource() } }
             do {
-                let written = try GEXFImporter.writeAtlas(document, to: destination)
+                let written = try await Task.detached(priority: .userInitiated) {
+                    try GEXFImporter.writeAtlas(document, to: destination)
+                }.value
                 loadStatus = "Imported \(written) nodes — loading atlas…"
             } catch {
                 loadStatus = "GEXF import failed: \(error.localizedDescription)"

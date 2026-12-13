@@ -21,7 +21,7 @@ extension NodeInspectorView {
             HStack(spacing: 12) {
                 Button {
                     showAI = true
-                    ai.summarize(node: node)
+                    ai.summarize(node: node, graph: store.graph, config: store.config)
                 } label: {
                     Label("Summarize", systemImage: "sparkles")
                         .font(.caption)
@@ -139,7 +139,9 @@ extension NodeInspectorView {
                 }
             }
         }
+        #if os(macOS)
         .frame(minWidth: 380, idealWidth: 460, minHeight: 360, idealHeight: 480)
+        #endif
     }
 
     func mergeCandidates(for losingNode: Node) -> [Node] {

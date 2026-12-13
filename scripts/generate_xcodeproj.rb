@@ -47,7 +47,7 @@ PROJECT_PATH = File.join(ROOT, 'TerraCognita.xcodeproj')
 # `DEVELOPMENT_TEAM=… ./generate_xcodeproj.rb` if you ever need to ship
 # from a different team.
 TEAM_ID              = ENV['DEVELOPMENT_TEAM'] || 'TUMFPT4C67'
-MARKETING_VERSION    = ENV['MARKETING_VERSION'] || '1.0.1'
+MARKETING_VERSION    = ENV['MARKETING_VERSION'] || '1.1.0'
 CURRENT_BUILD_NUMBER = ENV['CURRENT_PROJECT_VERSION'] || '1'
 
 # Wipe any previous project so generation is idempotent.
@@ -211,14 +211,6 @@ project.files.each do |file|
   end
 end
 
-# --- StoreKit local-testing configuration ---
-# A loose file reference so Products.storekit shows in Xcode's navigator.
-# The scheme's StoreKitConfigurationFileReference (added below) is what
-# actually drives local StoreKit testing; it's path-based, not tied to
-# this ref's UUID.
-storekit_ref = project.main_group.new_reference('Products.storekit')
-storekit_ref.last_known_file_type = 'text'
-
 # --- Deterministic object UUIDs ---
 # The xcodeproj gem assigns a random 24-char hex UUID to every object
 # on each run, so regeneration rewrote all ~200 object ids (and the
@@ -237,14 +229,6 @@ project.save
   scheme = Xcodeproj::XCScheme.new
   scheme.add_build_target(target)
   scheme.set_launch_target(target)
-  # Attach the StoreKit configuration so purchases work against the local
-  # Products.storekit (no sandbox account needed) when running from Xcode.
-  # xcodeproj 1.27 has no helper for this node, so write it directly. The
-  # identifier is the path relative to the .xcodeproj container.
-  scheme.launch_action.xml_element.add_element(
-    'StoreKitConfigurationFileReference',
-    'identifier' => '../Products.storekit'
-  )
   scheme.save_as(PROJECT_PATH, target.name, true)
 end
 

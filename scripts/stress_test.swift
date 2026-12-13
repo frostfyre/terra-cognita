@@ -1,196 +1,336 @@
 #!/usr/bin/env swift
 
-// Stress-test the two heaviest non-UI operations as a function of graph
-// size: ForceDirectedLayout and SubnetTopology. Builds a synthetic
-// graph with realistic structure (a small number of high-degree hubs +
-// many leaves connecting to one or two hubs) and times each stage.
+// Stress-test Terra Cognita's three heaviest non-UI stages as a function of
+// graph size:
+//   1. Parallel Barnes-Hut ForceDirectedLayout (O(N log N) multi-core)
+//   2. Spatial-hash enforceNoOverlap (O(N) grid)
+//   3. Label Propagation community detection + bridge detection (O(E))
 //
-//   swift -O scripts/stress_test.swift   # release-mode (recommended)
-//   swift    scripts/stress_test.swift   # debug-mode (much slower)
+// Usage:
+//   swift -O scripts/stress_test.swift              # default up to 10,000 nodes
+//   swift -O scripts/stress_test.swift --max 25000  # include 25,000-node Mac target
 //
-// Note: this is a standalone script — it duplicates the ForceDirectedLayout
-// and SubnetTopology algorithms in-line because Swift script files can't
-// import non-system modules. Numbers are representative of release perf
-// when run with `-O`.
+// Mirrors the current TerraCognitaKit implementations inline so it can run
+// standalone with zero SwiftPM build step.
 
 import Foundation
 import CoreGraphics
 
-// ----- Simplified ForceDirectedLayout (mirrors TerraCognitaKit) ------
+// ----- Parallel Barnes-Hut ForceDirectedLayout -----------------------
 
-struct StressLayout {
-    var iterations: Int = 260
-    var idealEdgeLength: Double = 140
-    var temperatureScale: Double = 1.6
-    var gravity: Double = 0.025
+private struct SendableMutablePtr<T>: @unchecked Sendable {
+    let base: UnsafeMutablePointer<T>
+}
 
-    func compute(nodeIDs: [String], edges: [(String, String)]) -> [String: CGPoint] {
-        let n = nodeIDs.count
-        guard n > 1 else { return [:] }
-        var idIndex: [String: Int] = [:]
-        for (i, id) in nodeIDs.enumerated() { idIndex[id] = i }
-        var px = [Double](repeating: 0, count: n)
-        var py = [Double](repeating: 0, count: n)
-        for i in 0..<n {
-            let angle = 2 * .pi * Double(i) / Double(n)
-            let r = idealEdgeLength * 4
-            px[i] = cos(angle) * r
-            py[i] = sin(angle) * r
+struct BarnesHutTree: Sendable {
+    private static let maxDepth = 24
+    private var nodes: [Node] = []
+
+    struct Node: Sendable {
+        var xMin: Double = 0, yMin: Double = 0, xMax: Double = 0, yMax: Double = 0
+        var sumX: Double = 0, sumY: Double = 0
+        var count: Int = 0
+        var firstChild: Int = -1
+        var particle: Int = -1
+        var size: Double { max(xMax - xMin, yMax - yMin) }
+        var cx: Double { (xMin + xMax) * 0.5 }
+        var cy: Double { (yMin + yMax) * 0.5 }
+    }
+
+    init(particleCount: Int) { nodes.reserveCapacity(particleCount * 4) }
+
+    mutating func build(px: [Double], py: [Double]) {
+        nodes.removeAll(keepingCapacity: true)
+        let n = px.count
+        guard n > 0 else { return }
+        var xMin = px[0], xMax = px[0], yMin = py[0], yMax = py[0]
+        for i in 1..<n {
+            if px[i] < xMin { xMin = px[i] }
+            if px[i] > xMax { xMax = px[i] }
+            if py[i] < yMin { yMin = py[i] }
+            if py[i] > yMax { yMax = py[i] }
         }
-        var edgeIdx: [(Int, Int)] = []
-        for (s, t) in edges {
-            if let i = idIndex[s], let j = idIndex[t], i != j { edgeIdx.append((i, j)) }
+        let pad = max(xMax - xMin, yMax - yMin) * 0.05 + 1.0
+        var root = Node()
+        root.xMin = xMin - pad; root.yMin = yMin - pad
+        root.xMax = xMax + pad; root.yMax = yMax + pad
+        nodes.append(root)
+        for i in 0..<n { insert(particle: i, px: px, py: py, into: 0, depth: 0) }
+    }
+
+    private mutating func insert(particle p: Int, px: [Double], py: [Double], into idx: Int, depth: Int) {
+        nodes[idx].sumX += px[p]
+        nodes[idx].sumY += py[p]
+        nodes[idx].count += 1
+        if nodes[idx].firstChild == -1 {
+            if nodes[idx].particle == -1 { nodes[idx].particle = p; return }
+            if depth >= Self.maxDepth || nodes[idx].size < 1e-6 { nodes[idx].particle = -2; return }
+            let resident = nodes[idx].particle
+            nodes[idx].particle = -1
+            subdivide(idx)
+            if resident >= 0 { placeIntoChild(particle: resident, px: px, py: py, of: idx, depth: depth + 1) }
         }
-        let k = idealEdgeLength
-        let kSquared = k * k
-        var dx = [Double](repeating: 0, count: n)
-        var dy = [Double](repeating: 0, count: n)
-        for iter in 0..<iterations {
-            for i in 0..<n { dx[i] = 0; dy[i] = 0 }
-            // Repulsion
+        placeIntoChild(particle: p, px: px, py: py, of: idx, depth: depth + 1)
+    }
+
+    private mutating func subdivide(_ idx: Int) {
+        let b = nodes[idx]
+        let mx = b.cx, my = b.cy
+        let fc = nodes.count
+        var nw = Node(); nw.xMin = b.xMin; nw.yMin = b.yMin; nw.xMax = mx;     nw.yMax = my
+        var ne = Node(); ne.xMin = mx;     ne.yMin = b.yMin; ne.xMax = b.xMax; ne.yMax = my
+        var sw = Node(); sw.xMin = b.xMin; sw.yMin = my;     sw.xMax = mx;     sw.yMax = b.yMax
+        var se = Node(); se.xMin = mx;     se.yMin = my;     se.xMax = b.xMax; se.yMax = b.yMax
+        nodes.append(nw); nodes.append(ne); nodes.append(sw); nodes.append(se)
+        nodes[idx].firstChild = fc
+    }
+
+    private mutating func placeIntoChild(particle p: Int, px: [Double], py: [Double], of idx: Int, depth: Int) {
+        let east = px[p] >= nodes[idx].cx ? 1 : 0
+        let south = py[p] >= nodes[idx].cy ? 2 : 0
+        insert(particle: p, px: px, py: py, into: nodes[idx].firstChild + east + south, depth: depth)
+    }
+
+    func repulsion(x: Double, y: Double, kSq: Double, thetaSq: Double, stack: inout [Int]) -> (Double, Double) {
+        var fx = 0.0, fy = 0.0
+        stack.removeAll(keepingCapacity: true)
+        stack.append(0)
+        while let idx = stack.popLast() {
+            let node = nodes[idx]
+            if node.count == 0 { continue }
+            let mass = Double(node.count)
+            var ddx = x - (node.sumX / mass)
+            var ddy = y - (node.sumY / mass)
+            let rawDistSq = ddx * ddx + ddy * ddy
+            let distSq = max(rawDistSq, 0.0001)
+            let s = node.size
+            let isLeaf = node.firstChild == -1
+            if isLeaf || (s * s) < thetaSq * distSq {
+                if isLeaf && node.particle >= 0 && rawDistSq < 0.0001 { continue }
+                let dist = sqrt(distSq)
+                let f = kSq * mass / dist
+                ddx /= dist; ddy /= dist
+                fx += ddx * f; fy += ddy * f
+            } else {
+                let c = node.firstChild
+                stack.append(c); stack.append(c + 1); stack.append(c + 2); stack.append(c + 3)
+            }
+        }
+        return (fx, fy)
+    }
+}
+
+func runForceLayout(n: Int, edges: [(Int, Int)], iterations: Int = 160) -> ContiguousArray<CGPoint> {
+    let k = 140.0
+    let kSq = k * k
+    let thetaSq = 0.64
+    let gravity = 0.24
+    let coreRadius = max(k * 1.5, k * sqrt(Double(n)) * 0.65)
+
+    var px = [Double](repeating: 0, count: n)
+    var py = [Double](repeating: 0, count: n)
+    for i in 0..<n {
+        let angle = 2 * .pi * Double(i) / Double(n)
+        let r = k * 4
+        px[i] = cos(angle) * r
+        py[i] = sin(angle) * r
+    }
+
+    var dx = [Double](repeating: 0, count: n)
+    var dy = [Double](repeating: 0, count: n)
+    let workers = min(max(ProcessInfo.processInfo.activeProcessorCount, 1), max(1, n / 128))
+    let chunkSize = (n + workers - 1) / workers
+
+    for iter in 0..<iterations {
+        for i in 0..<n { dx[i] = 0; dy[i] = 0 }
+        if n > 200 {
+            var tree = BarnesHutTree(particleCount: n)
+            tree.build(px: px, py: py)
+            let readTree = tree, readPx = px, readPy = py
+            dx.withUnsafeMutableBufferPointer { dxBuf in
+                dy.withUnsafeMutableBufferPointer { dyBuf in
+                    let dxBox = SendableMutablePtr(base: dxBuf.baseAddress!)
+                    let dyBox = SendableMutablePtr(base: dyBuf.baseAddress!)
+                    DispatchQueue.concurrentPerform(iterations: workers) { w in
+                        let start = w * chunkSize
+                        let end = min(start + chunkSize, n)
+                        guard start < end else { return }
+                        var stack: [Int] = []; stack.reserveCapacity(64)
+                        for i in start..<end {
+                            let (fx, fy) = readTree.repulsion(x: readPx[i], y: readPy[i], kSq: kSq, thetaSq: thetaSq, stack: &stack)
+                            dxBox.base[i] += fx; dyBox.base[i] += fy
+                        }
+                    }
+                }
+            }
+        } else {
             for i in 0..<n {
-                let xi = px[i], yi = py[i]
-                for j in (i+1)..<n {
-                    var ddx = xi - px[j]
-                    var ddy = yi - py[j]
-                    let dist = max(sqrt(ddx*ddx + ddy*ddy), 0.01)
-                    let f = kSquared / dist
+                for j in (i + 1)..<n {
+                    var ddx = px[i] - px[j], ddy = py[i] - py[j]
+                    let dist = max(sqrt(ddx * ddx + ddy * ddy), 0.01)
+                    let f = kSq / dist
                     ddx /= dist; ddy /= dist
                     dx[i] += ddx * f; dy[i] += ddy * f
                     dx[j] -= ddx * f; dy[j] -= ddy * f
                 }
             }
-            // Attraction
-            for (i, j) in edgeIdx {
-                var ddx = px[i] - px[j]
-                var ddy = py[i] - py[j]
-                let dist = max(sqrt(ddx*ddx + ddy*ddy), 0.01)
-                let f = (dist*dist) / k
-                ddx /= dist; ddy /= dist
-                dx[i] -= ddx * f; dy[i] -= ddy * f
-                dx[j] += ddx * f; dy[j] += ddy * f
-            }
-            // Gravity
-            for i in 0..<n {
-                dx[i] -= px[i] * gravity
-                dy[i] -= py[i] * gravity
-            }
-            let t = max(k * temperatureScale * (1.0 - Double(iter) / Double(iterations)), 1.0)
-            for i in 0..<n {
-                let mag = max(sqrt(dx[i]*dx[i] + dy[i]*dy[i]), 0.01)
-                px[i] += (dx[i] / mag) * min(mag, t)
-                py[i] += (dy[i] / mag) * min(mag, t)
-            }
         }
-        var out: [String: CGPoint] = [:]
-        for i in 0..<n { out[nodeIDs[i]] = CGPoint(x: px[i], y: py[i]) }
-        return out
+        for (i, j) in edges {
+            var ddx = px[i] - px[j], ddy = py[i] - py[j]
+            let dist = max(sqrt(ddx * ddx + ddy * ddy), 0.01)
+            let f = (dist * dist) / k
+            ddx /= dist; ddy /= dist
+            dx[i] -= ddx * f; dy[i] -= ddy * f
+            dx[j] += ddx * f; dy[j] += ddy * f
+        }
+        for i in 0..<n {
+            let r = sqrt(px[i] * px[i] + py[i] * py[i])
+            let pull = r > coreRadius ? gravity * (1.0 + 3.0 * min(3.0, (r - coreRadius) / coreRadius)) : gravity
+            dx[i] -= px[i] * pull; dy[i] -= py[i] * pull
+        }
+        let t = max(k * 1.6 * (1.0 - Double(iter) / Double(iterations)), 1.0)
+        for i in 0..<n {
+            let mag = max(sqrt(dx[i] * dx[i] + dy[i] * dy[i]), 0.01)
+            px[i] += (dx[i] / mag) * min(mag, t)
+            py[i] += (dy[i] / mag) * min(mag, t)
+        }
     }
+    var out = ContiguousArray<CGPoint>()
+    out.reserveCapacity(n)
+    for i in 0..<n { out.append(CGPoint(x: px[i], y: py[i])) }
+    return out
 }
 
-// ----- Simplified SubnetTopology compute (mirrors TerraCognitaKit) ----
+// ----- Spatial-hash enforceNoOverlap ---------------------------------
 
-struct StressTopology {
-    var hubs: Set<String> = []
-    var membership: [String: String] = [:]
-    var bridges: Set<String> = []
+struct GridCell: Hashable { let gx: Int; let gy: Int }
 
-    static func compute(nodeIDs: [String], edges: [(String, String)], threshold: Int = 6) -> StressTopology {
-        var adj: [String: [String]] = [:]
-        for (s, t) in edges {
-            adj[s, default: []].append(t)
-            adj[t, default: []].append(s)
-        }
-        var hubs: Set<String> = []
-        for (id, n) in adj where n.count >= threshold { hubs.insert(id) }
-        var membership: [String: String] = [:]
-        for (id, neighbours) in adj where !hubs.contains(id) {
-            var best: String?; var bestDeg = -1
-            for n in neighbours where hubs.contains(n) {
-                let d = adj[n]?.count ?? 0
-                if d > bestDeg { bestDeg = d; best = n }
-            }
-            if let h = best { membership[id] = h }
-        }
-        var bridges: Set<String> = []
-        for (id, neighbours) in adj {
-            var homes: Set<String> = []
-            for n in neighbours {
-                if hubs.contains(n) { homes.insert(n) }
-                else if let h = membership[n] { homes.insert(h) }
-            }
-            if homes.count >= 2 { bridges.insert(id) }
-        }
-        var topo = StressTopology()
-        topo.hubs = hubs; topo.membership = membership; topo.bridges = bridges
-        return topo
+func runNoOverlap(_ input: ContiguousArray<CGPoint>, minDistance: CGFloat = 130, iterations: Int = 14) -> ContiguousArray<CGPoint> {
+    var pts = input
+    let n = pts.count
+    let minDistSq = minDistance * minDistance
+    let invCell = 1.0 / minDistance
+    var buckets: [GridCell: [Int]] = [:]
+    buckets.reserveCapacity(n)
+
+    func resolve(_ i: Int, _ j: Int) -> Bool {
+        let dx = pts[j].x - pts[i].x, dy = pts[j].y - pts[i].y
+        let dSq = dx * dx + dy * dy
+        if dSq >= minDistSq || dSq < 1e-9 { return false }
+        let dist = sqrt(dSq)
+        let push = (minDistance - dist) * 0.5 / dist
+        pts[i].x -= dx * push; pts[i].y -= dy * push
+        pts[j].x += dx * push; pts[j].y += dy * push
+        return true
     }
+
+    for _ in 0..<iterations {
+        buckets.removeAll(keepingCapacity: true)
+        for i in 0..<n {
+            buckets[GridCell(gx: Int(floor(pts[i].x * invCell)), gy: Int(floor(pts[i].y * invCell))), default: []].append(i)
+        }
+        var moved = false
+        for (cell, ids) in buckets {
+            for a in 0..<ids.count {
+                for b in (a + 1)..<ids.count where resolve(ids[a], ids[b]) { moved = true }
+            }
+            for nb in [GridCell(gx: cell.gx + 1, gy: cell.gy),
+                       GridCell(gx: cell.gx - 1, gy: cell.gy + 1),
+                       GridCell(gx: cell.gx,     gy: cell.gy + 1),
+                       GridCell(gx: cell.gx + 1, gy: cell.gy + 1)] {
+                guard let nbIDs = buckets[nb] else { continue }
+                for i in ids { for j in nbIDs where resolve(i, j) { moved = true } }
+            }
+        }
+        if !moved { break }
+    }
+    return pts
 }
 
-// ----- Synthetic graph builder ------------------------------------
+// ----- Community & bridge detection (GraphAnalysis) ------------------
 
-/// Builds a graph that roughly mirrors a heritage vault: ~5% hubs with
-/// dozens of connections each, the rest leaves with 1-3 edges each.
-func syntheticGraph(nodeCount: Int) -> (ids: [String], edges: [(String, String)]) {
+func runCommunityAndBridges(n: Int, edges: [(Int, Int)]) -> Int {
+    var adj = [[Int]](repeating: [], count: n)
+    for (u, v) in edges { adj[u].append(v); adj[v].append(u) }
+    var labels = Array(0..<n)
+    var order = Array(0..<n)
+    for _ in 0..<20 {
+        var changed = false
+        order.shuffle()
+        for id in order where !adj[id].isEmpty {
+            var counts: [Int: Int] = [:]
+            for nb in adj[id] { counts[labels[nb], default: 0] += 1 }
+            if let winner = counts.max(by: { $0.value < $1.value })?.key, labels[id] != winner {
+                labels[id] = winner; changed = true
+            }
+        }
+        if !changed { break }
+    }
+    var bridges = 0
+    for i in 0..<n {
+        let mine = labels[i]
+        if adj[i].contains(where: { labels[$0] != mine }) { bridges += 1 }
+    }
+    return bridges
+}
+
+// ----- Synthetic hub-and-leaf graph ----------------------------------
+
+func syntheticGraph(nodeCount: Int) -> [(Int, Int)] {
     var rng = SystemRandomNumberGenerator()
-    let ids = (0..<nodeCount).map { "n\($0)" }
     let hubCount = max(1, nodeCount / 20)
-    let hubs = Array(ids.prefix(hubCount))
-    var edges: [(String, String)] = []
-    // Inter-hub edges (sparse mesh)
-    for i in 0..<hubs.count {
-        for j in (i+1)..<hubs.count {
-            if Double.random(in: 0..<1, using: &rng) < 0.25 {
-                edges.append((hubs[i], hubs[j]))
-            }
+    var edges: [(Int, Int)] = []
+    edges.reserveCapacity(nodeCount * 3)
+    for i in 0..<hubCount {
+        for j in (i + 1)..<min(hubCount, i + 12) {
+            if Double.random(in: 0..<1, using: &rng) < 0.35 { edges.append((i, j)) }
         }
     }
-    // Leaves attach to 1-3 hubs each
-    for leaf in ids.dropFirst(hubCount) {
+    for leaf in hubCount..<nodeCount {
         let attachments = Int.random(in: 1...3, using: &rng)
-        var seen: Set<String> = []
+        var seen: Set<Int> = []
         for _ in 0..<attachments {
-            let h = hubs.randomElement(using: &rng)!
-            if !seen.contains(h) {
-                edges.append((leaf, h))
-                seen.insert(h)
-            }
+            let h = Int.random(in: 0..<hubCount, using: &rng)
+            if seen.insert(h).inserted { edges.append((leaf, h)) }
         }
     }
-    return (ids, edges)
+    return edges
 }
 
-// ----- Bench runner -----------------------------------------------
+// ----- Runner --------------------------------------------------------
 
-func bench(_ label: String, _ block: () -> Void) -> Double {
-    let start = Date()
+func bench(_ block: () -> Void) -> Double {
+    let start = CFAbsoluteTimeGetCurrent()
     block()
-    return Date().timeIntervalSince(start)
+    return CFAbsoluteTimeGetCurrent() - start
 }
 
 func pad(_ s: String, _ w: Int) -> String {
     s.count >= w ? s : s + String(repeating: " ", count: w - s.count)
 }
 
-print(pad("nodes", 7) + pad("edges", 10) + pad("layout(s)", 12)
-      + pad("topo(s)", 10) + "rate")
-print(String(repeating: "-", count: 56))
+var maxN = 10_000
+if let idx = CommandLine.arguments.firstIndex(of: "--max"),
+   idx + 1 < CommandLine.arguments.count,
+   let parsed = Int(CommandLine.arguments[idx + 1]) {
+    maxN = parsed
+}
 
-let sizes = [100, 300, 500, 1000, 2000, 3000, 5000]
-for n in sizes {
-    let (ids, edges) = syntheticGraph(nodeCount: n)
-    let layout = StressLayout()
-    let layoutTime = bench("layout") {
-        _ = layout.compute(nodeIDs: ids, edges: edges)
-    }
-    let topoTime = bench("topo") {
-        _ = StressTopology.compute(nodeIDs: ids, edges: edges)
-    }
-    let total = layoutTime + topoTime
-    let rate = total > 0 ? "\(Int(Double(n) / total)) n/s" : "—"
-    print(pad("\(n)", 7)
+let allSizes = [250, 1_000, 2_500, 5_000, 10_000, 25_000].filter { $0 <= maxN }
+let cores = ProcessInfo.processInfo.activeProcessorCount
+print("Terra Cognita stress benchmark (\(cores) CPU cores)")
+print(pad("nodes", 8) + pad("edges", 10) + pad("BH-layout", 12) + pad("no-overlap", 12) + pad("analysis", 10))
+print(String(repeating: "-", count: 52))
+
+for n in allSizes {
+    let edges = syntheticGraph(nodeCount: n)
+    var pts = ContiguousArray<CGPoint>()
+    let layoutT = bench { pts = runForceLayout(n: n, edges: edges) }
+    let overlapT = bench { _ = runNoOverlap(pts) }
+    let analysisT = bench { _ = runCommunityAndBridges(n: n, edges: edges) }
+    print(pad("\(n)", 8)
           + pad("\(edges.count)", 10)
-          + pad(String(format: "%.3f", layoutTime), 12)
-          + pad(String(format: "%.3f", topoTime), 10)
-          + rate)
+          + pad(String(format: "%.3fs", layoutT), 12)
+          + pad(String(format: "%.3fs", overlapT), 12)
+          + String(format: "%.3fs", analysisT))
 }

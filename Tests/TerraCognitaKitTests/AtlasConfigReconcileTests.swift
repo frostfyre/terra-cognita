@@ -45,4 +45,27 @@ struct AtlasConfigReconcileTests {
         #expect(cfg.types.contains { $0.name == "person" })  // declared, kept
         #expect(cfg.types.contains { $0.name == "gene" })    // undeclared, appended
     }
+
+    @Test("JewelPalette parses and round-trips canonical gemstone names through YAML")
+    func jewelPaletteRoundTripsThroughYAML() {
+        for swatch in JewelPalette.allSwatches {
+            #expect(AtlasConfig.parseColor(swatch.name) == swatch.color)
+            #expect(JewelPalette.canonicalName(for: swatch.color) == swatch.name)
+        }
+        // Default ontology uses jewel tones exclusively.
+        let defaultColors = Set(AtlasConfig.default.types.compactMap { JewelPalette.canonicalName(for: $0.color) })
+        #expect(defaultColors.contains("sapphire"))
+        #expect(defaultColors.contains("topaz"))
+        #expect(defaultColors.contains("emerald"))
+        #expect(defaultColors.contains("garnet"))
+        #expect(defaultColors.contains("ruby"))
+
+        // Serialize → parse preserves gemstone colors identically.
+        let yaml = AtlasConfig.default.serialize()
+        #expect(yaml.contains("color: sapphire"))
+        #expect(yaml.contains("color: emerald"))
+        let reparsed = AtlasConfig.parse(yaml: yaml)
+        #expect(reparsed?.typeSpec(named: "person")?.color == JewelPalette.sapphire)
+        #expect(reparsed?.typeSpec(named: "work")?.color == JewelPalette.ruby)
+    }
 }

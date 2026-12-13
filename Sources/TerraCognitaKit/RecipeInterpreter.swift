@@ -27,10 +27,7 @@ enum RecipeInterpreter {
     static var isAvailable: Bool {
         #if canImport(FoundationModels)
         if #available(macOS 26, iOS 26, *) {
-            switch SystemLanguageModel.default.availability {
-            case .available: return true
-            default: return false
-            }
+            return SystemLanguageModel.default.isAvailable
         }
         #endif
         return false
@@ -87,7 +84,9 @@ extension RecipeInterpreter {
     }
 
     static func interpretWithFoundationModels(_ instructions: String) async throws -> ImportRecipe {
-        let session = LanguageModelSession(instructions: """
+        let model = SystemLanguageModel(useCase: .general,
+                                        guardrails: .permissiveContentTransformations)
+        let session = LanguageModelSession(model: model, instructions: """
         You convert natural-language import instructions into a
         structured ImportRecipe. The recipe will be executed
         deterministically against a folder the user picks — your
@@ -100,11 +99,24 @@ extension RecipeInterpreter {
         produce one edgeRule. If the user gives no edge linking
         instructions, return an empty edgeRules array.
         """)
-        let response = try await session.respond(
-            to: instructions,
-            generating: GenRecipe.self
-        )
-        return Self.translate(response.content)
+        if #available(macOS 27, iOS 27, *) {
+            let level: ContextOptions.ReasoningLevel? = model.capabilities.contains(.reasoning)
+                ? .moderate
+                : nil
+            let response = try await session.respond(
+                to: instructions,
+                generating: GenRecipe.self,
+                contextOptions: ContextOptions(includeSchemaInPrompt: true,
+                                               reasoningLevel: level)
+            )
+            return Self.translate(response.content)
+        } else {
+            let response = try await session.respond(
+                to: instructions,
+                generating: GenRecipe.self
+            )
+            return Self.translate(response.content)
+        }
     }
 
     /// Coerce the AI's loose strings into our typed enums, falling

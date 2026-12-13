@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 import QuartzCore
 
-/// Shared clock + drift formula for the Metal "Pro" renderer.
+/// Shared clock + drift formula for the high-speed Metal renderer.
 ///
 /// Both the GPU shader and the SwiftUI overlays (labels, selection
 /// halo, hover ring) need to compute the SAME per-node wobble offset

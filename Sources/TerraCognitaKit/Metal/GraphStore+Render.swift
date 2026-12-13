@@ -7,10 +7,7 @@ import AppKit
 import UIKit
 #endif
 
-/// Render-side helpers consumed by the Metal "Pro" renderer. Kept on
-/// `GraphStore` (rather than in the Metal view) so both renderers
-/// would share the same node-radius / node-color math if we ever
-/// want the Canvas path to read from here too.
+/// Render-side helpers shared across the Metal and Canvas renderers.
 extension GraphStore {
 
     /// World-space position for a node id, if a layout pass has
@@ -20,15 +17,18 @@ extension GraphStore {
         nodePositions[nodeID]
     }
 
-    /// Node radius in world units. Degree-coupled (hub nodes are
-    /// bigger) with the same `min/max/sqrt(degree)` curve the Canvas
-    /// path uses. Zoom coupling is handled by the camera, not by
-    /// per-node radius, so this is purely a function of the graph.
-    func nodeRadius(for nodeID: String) -> CGFloat {
-        let degree = graph.adjacencyDegree(of: nodeID)
+    /// Node radius in world units for a known degree — kept in
+    /// lockstep across Metal discs, Canvas discs, and overlays (5–64).
+    nonisolated static func nodeRadius(forDegree degree: Int) -> CGFloat {
         let base = renderMinNodeRadius
             + renderDegreeRadiusFactor * CGFloat(sqrt(Double(degree)))
         return min(base, renderMaxNodeRadius)
+    }
+
+    /// Node radius in world units. Prefer `Self.nodeRadius(forDegree:)`
+    /// with a cached adjacency table inside hot loops.
+    func nodeRadius(for nodeID: String) -> CGFloat {
+        Self.nodeRadius(forDegree: graph.adjacencyDegree(of: nodeID))
     }
 
     /// RGBA components (0–1) of a node's display color. Resolves
@@ -46,7 +46,9 @@ extension GraphStore {
         UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
         return (Float(r), Float(g), Float(b), Float(a))
         #elseif canImport(AppKit)
-        let ns = NSColor(color).usingColorSpace(.sRGB) ?? NSColor(color)
+        let ns = NSColor(color).usingColorSpace(.displayP3)
+            ?? NSColor(color).usingColorSpace(.sRGB)
+            ?? NSColor(color)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         ns.getRed(&r, green: &g, blue: &b, alpha: &a)
         return (Float(r), Float(g), Float(b), Float(a))
@@ -56,22 +58,17 @@ extension GraphStore {
     }
 }
 
-// MARK: - Numbers shared between renderers
-//
-// Mirrors the constants in `GraphCanvasView` so the Metal renderer
-// produces visually similar disc sizes. Kept here (not on
-// `GraphStore`) because they're rendering tuning, not graph state.
-private let renderMinNodeRadius: CGFloat = 10
-private let renderDegreeRadiusFactor: CGFloat = 2.4
-private let renderMaxNodeRadius: CGFloat = 28
+// MARK: - Shared node sizing constants (5–64 band)
+private let renderMinNodeRadius: CGFloat = 5.0
+private let renderDegreeRadiusFactor: CGFloat = 5.0
+private let renderMaxNodeRadius: CGFloat = 64.0
 
 // MARK: - Graph adjacency degree
 
 extension Graph {
     /// Undirected degree of a node — count of edges where this id is
-    /// either endpoint. O(edges) per call; cheap enough at our scale
-    /// and avoids paying the upfront cost of an adjacency dictionary
-    /// for renderers that only sample a handful of degrees.
+    /// either endpoint. O(edges) per call; hot paths should use a
+    /// prebuilt adjacency map.
     func adjacencyDegree(of nodeID: String) -> Int {
         var n = 0
         for edge in edges {

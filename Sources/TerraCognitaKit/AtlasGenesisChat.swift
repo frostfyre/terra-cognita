@@ -64,7 +64,10 @@ struct AtlasGenesisChat: View {
         // atlas — sheet dismisses, folder picker opens, user is back
         // at the canvas in one keystroke.
         .submitScope()
-        .task { await speech.prepare() }
+        .task {
+            intel.prewarmGenesis(config: store.config)
+            await speech.prepare()
+        }
         .onChange(of: speech.transcript) { _, newValue in
             if speech.isRecording {
                 input = newValue
@@ -430,7 +433,8 @@ struct AtlasGenesisChat: View {
 
         guard let (added, summary) = await intel.runGenesisExtend(
             text: prompt,
-            current: current
+            current: current,
+            config: store.config
         ) else {
             let note: String = {
                 switch intel.activity {

@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// Shared screen-space math for the Metal "Pro" renderer and its
+/// Shared screen-space math for the high-speed Metal renderer and its
 /// SwiftUI overlays. The GPU shader, the hit-testing code, and every
 /// overlay (labels, halo, hover ring, puff, hero images, bridge
 /// rings) must agree on three things for the composite to read as
@@ -63,6 +63,83 @@ struct GraphProjection {
     /// areas and overlay rings land where the eye expects.
     func screenRadius(worldRadius: CGFloat, depth: Double) -> CGFloat {
         worldRadius * Self.depthSizeMultiplier(depth: depth) * zoomFactor
+    }
+
+    /// Proportionally rescale `(scale, tx, ty)` when the canvas
+    /// transitions between window or screen sizes (macOS live resize,
+    /// fullscreen toggle, inspector sidebar toggle, iPad Split View,
+    /// or iPhone Duo fold ↔ unfold).
+    ///
+    /// Multiplying `scale`, `tx`, and `ty` by the same factor `k`
+    /// keeps the exact same world point centered AND keeps the same
+    /// fraction of the graph filling the viewport — preventing awkward
+    /// clipping when shrinking or tiny postage-stamp framing when
+    /// expanding.
+    static func scaledCamera(
+        _ camera: GraphRenderer.Camera,
+        from oldSize: CGSize,
+        to newSize: CGSize,
+        minScale: CGFloat,
+        maxScale: CGFloat
+    ) -> GraphRenderer.Camera {
+        guard oldSize.width >= 100, oldSize.height >= 100,
+              newSize.width >= 100, newSize.height >= 100 else {
+            return camera
+        }
+        let oldArea = oldSize.width * oldSize.height
+        let newArea = newSize.width * newSize.height
+        guard oldArea > 0, newArea > 0 else { return camera }
+        let ratio = sqrt(newArea / oldArea)
+        guard ratio.isFinite, abs(ratio - 1.0) > 0.002 else { return camera }
+
+        let targetScale = max(minScale, min(maxScale, camera.scale * ratio))
+        let applied = targetScale / max(camera.scale, 0.0001)
+        return GraphRenderer.Camera(
+            tx: camera.tx * applied,
+            ty: camera.ty * applied,
+            scale: targetScale
+        )
+    }
+
+    /// Compute the camera that frames every point in `points` inside
+    /// `duoGeo.primaryFramingRect(in: viewSize)` with comfortable chrome
+    /// padding, keeping the scale within `[minScale, maxScale]`.
+    static func framingCamera(
+        for points: [CGPoint],
+        in viewSize: CGSize,
+        duoGeo: DuoLayoutGeometry = DuoLayoutGeometry(divisionRect: nil, posture: .unavailable),
+        minScale: CGFloat = 0.002,
+        maxScale: CGFloat = 2.2
+    ) -> GraphRenderer.Camera? {
+        guard viewSize.width > 0, viewSize.height > 0, !points.isEmpty else { return nil }
+        var minX = points[0].x, maxX = points[0].x
+        var minY = points[0].y, maxY = points[0].y
+        for p in points {
+            if p.x < minX { minX = p.x }
+            if p.x > maxX { maxX = p.x }
+            if p.y < minY { minY = p.y }
+            if p.y > maxY { maxY = p.y }
+        }
+        let centerWorld = CGPoint(x: (minX + maxX) / 2, y: (minY + maxY) / 2)
+        let widthWorld = max(maxX - minX, 1)
+        let heightWorld = max(maxY - minY, 1)
+
+        let framingRect = duoGeo.primaryFramingRect(in: viewSize)
+        let inset: CGFloat = min(160, min(framingRect.width, framingRect.height) * 0.22)
+        let availableWidth = max(framingRect.width - inset * 2, 160)
+        let availableHeight = max(framingRect.height - inset * 2, 160)
+
+        let candidate = min(availableWidth / widthWorld, availableHeight / heightWorld)
+        let targetScale = max(minScale, min(candidate, maxScale))
+
+        let biasX = framingRect.midX - viewSize.width / 2
+        let biasY = framingRect.midY - viewSize.height / 2
+
+        return GraphRenderer.Camera(
+            tx: biasX - centerWorld.x * targetScale,
+            ty: biasY - centerWorld.y * targetScale,
+            scale: targetScale
+        )
     }
 }
 

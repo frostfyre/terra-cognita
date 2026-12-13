@@ -15,35 +15,7 @@ struct TerraCognitaMacApp: App {
     var body: some Scene {
         WindowGroup("Terra Cognita Atlas") {
             GraphView()
-                .onAppear(perform: enterFullScreenOnFirstLaunch)
         }
-        .commands {
-            // Discoverable entry point for the one In-App Purchase —
-            // App Review 2.1(b) couldn't locate the paywall behind the
-            // toolbar's PRO badge alone. Lands right under "About".
-            CommandGroup(after: .appInfo) {
-                Button("Terra Cognita Pro…") {
-                    NotificationCenter.default.post(name: .terraCognitaShowPaywall,
-                                                    object: nil)
-                }
-            }
-        }
+        .defaultSize(width: 1280, height: 820)
     }
-
-    /// One-shot fullscreen toggle on the first window after launch.
-    /// Deferred to the next runloop so the NSWindow exists; guarded
-    /// against re-entry if the user manually exits fullscreen and
-    /// the view re-appears (e.g. after a sheet dismissal).
-    private func enterFullScreenOnFirstLaunch() {
-        guard !Self.hasEnteredFullScreen else { return }
-        Self.hasEnteredFullScreen = true
-        DispatchQueue.main.async {
-            guard let window = NSApp.windows.first(where: { $0.title == "Terra Cognita Atlas" })
-                            ?? NSApp.windows.first,
-                  !window.styleMask.contains(.fullScreen) else { return }
-            window.toggleFullScreen(nil)
-        }
-    }
-
-    private static var hasEnteredFullScreen = false
 }

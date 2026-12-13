@@ -35,21 +35,29 @@ struct GraphStoreLoadingPresentationTests {
         #expect(store.loadingCaption != nil)
     }
 
-    @Test("finishLoadingPresentation honors the 3 s floor, then clears, then gates further starts")
+    @Test("default cold-start splash floor is snappy (1.2 s)")
+    func defaultFloorIsSnappy() {
+        #expect(GraphStore.defaultMinimumLoadingDuration == 1.2)
+    }
+
+    @Test("finishLoadingPresentation honors the floor, then clears, then gates further starts")
     func coldStartFloorThenGating() async throws {
         let store = GraphStore()
+        // Use a short injected floor so the suite stays fast while testing
+        // the exact deferral and post-cold-start gating mechanics.
+        store.minimumLoadingDuration = 0.25
         #expect(store.loadingCaption != nil)
 
         // Finish is called immediately — the canvas settled before the
         // floor. The dismissal must be deferred, not run immediately.
         store.finishLoadingPresentation()
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(for: .milliseconds(80))
         #expect(store.loadingCaption != nil,
-                "fade should not have started 500 ms in — floor is 3 s")
+                "fade should not have started 80 ms in — floor is 250 ms")
 
         // Wait the rest of the floor plus a small buffer for the
         // deferred task to schedule and the @Published write to land.
-        try await Task.sleep(for: .milliseconds(2_800))
+        try await Task.sleep(for: .milliseconds(260))
         #expect(store.loadingCaption == nil,
                 "caption should be cleared after the floor elapses")
 

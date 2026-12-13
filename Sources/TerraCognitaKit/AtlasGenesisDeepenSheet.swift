@@ -260,7 +260,7 @@ struct AtlasGenesisDeepenSheet: View {
 
     private func runDeepen(for node: Constellation.NewNode) async {
         guard let ctx = constellation else { return }
-        let result = await intel.runDeepen(node: node, context: ctx)
+        let result = await intel.runDeepen(node: node, context: ctx, config: store.config)
         guard let (body, children) = result else {
             refinedBody = ""
             proposedChildren = []

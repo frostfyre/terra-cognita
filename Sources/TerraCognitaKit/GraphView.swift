@@ -31,7 +31,6 @@ public struct GraphView: View {
         case duplicateReview
         case about
         case audioIntro
-        case paywall
 
         var id: Self { self }
     }
@@ -74,15 +73,22 @@ public struct GraphView: View {
     /// not just the one that follows a fresh load.
     @State var awaitingLayoutSettle: Bool = false
 
-    /// Opt-in Metal "Pro" renderer. When on, the canvas mounts
-    /// `GraphMetalView` instead of `GraphCanvasView` — bulk geometry
-    /// (discs, edges, depth shadows, atmosphere specks) goes through
-    /// GPU-instanced draws for a hard order-of-magnitude perf win on
-    /// large atlases, with the remaining chrome (labels, halos,
-    /// hero images) layered as SwiftUI overlays. Off by default;
-    /// user-togglable via the topBar bolt button. Device-wide
-    /// (`@AppStorage`), not per-atlas.
-    @AppStorage("useProRenderer") var useProRenderer: Bool = false
+    /// High-speed Metal renderer — enabled by default for all users.
+    /// Bulk geometry (discs, GPU-evaluated curved Bézier edges, depth
+    /// shadows, atmosphere specks) renders via instanced Metal draws;
+    /// falls back to the Canvas renderer automatically if Metal is
+    /// unavailable, or if toggled off from the Atlas menu.
+    @AppStorage("useMetalRenderer") var useMetalRenderer: Bool = true
+
+    /// Tracks iPhone Duo fold/hinge posture on iOS 27.1+ so the workspace
+    /// splits across the hinge via `ArrangementView` and keeps focus &
+    /// radials clear of an active crease.
+    @State var duoPosture: DuoPosture = .unavailable
+
+    /// Monotonic token bumped whenever the visible-node filter changes
+    /// (`activeLens` or `showPrivate`) so `GraphMetalView` refreshes its
+    /// renderables in-place without tearing down `MTKView`.
+    @State var filterRevision: Int = 0
 
     /// "Import from Recipe" is temporarily pulled from the UI — the
     /// feature works (sheet + `ImportRecipeSheet` stay wired) but its
@@ -151,17 +157,6 @@ public struct GraphView: View {
 
     /// Browser-style back/forward stack over `selectedNodeID`.
     @StateObject var navigation = NavigationHistory()
-
-    /// Owns the Pro entitlement (StoreKit purchase + signed grant
-    /// tokens). Lives here as a `@StateObject` — same pattern as
-    /// `navigation` — so all three app targets get it for free.
-    @StateObject var entitlements = EntitlementStore()
-
-    /// The effective renderer gate: the user's `useProRenderer`
-    /// preference AND a real entitlement. ANDing with `isPro` means a
-    /// stale AppStorage `true` (e.g. left over from an expired grant)
-    /// can never unlock the Metal renderer on its own.
-    var proRendererActive: Bool { useProRenderer && entitlements.isPro }
     /// Cached "last" state so we can compute the diff in `.onChange`.
     /// Initialized lazily on first selection change.
     @State var lastNavState: NavigationHistory.State = .init()
@@ -273,7 +268,14 @@ public struct GraphView: View {
     }
 
     public var body: some View {
-        canvasStack
+        DuoAdaptiveWorkspace(
+            inspectorVisible: $inspectorVisible,
+            useSheet: useSheetForInspector,
+            duoPosture: duoPosture,
+            primary: { canvasStack },
+            secondary: { inspectorContent }
+        )
+        .modifier(DuoHingeObserver(posture: $duoPosture))
         .onAppear { store.loadDefaultAtlas() }
         .onChange(of: store.graph.nodes.count) { _, _ in
             // Recompute duplicate clusters whenever the graph changes
@@ -287,18 +289,11 @@ public struct GraphView: View {
             duplicateClusters = newClusters
         }
         .onChange(of: store.loadCompletedTick) { _, _ in
-            // Reset to the All lens on every atlas load. A per-type
-            // lens carried over from the previous atlas can reference
-            // a type the new network doesn't have, whose filter would
-            // hide every node — the canvas would open blank.
             if activeLens != .all { activeLens = .all }
-            // Atlas load arrived with content. Arm the settle gate —
-            // the actual fit + fade is triggered when the canvas's
-            // layout pipeline (`rebuildLayoutPipeline`) increments
-            // `layoutSettleTick` below. This replaces the previous
-            // heuristic sleep with a real signal, so the loading
-            // screen stays up until force-atlas has actually placed
-            // the nodes.
+            // Clear stale selection/inspector from the previous atlas so
+            // switching folders always lands cleanly on the new graph.
+            selectedNodeID = nil
+            inspectorVisible = false
             awaitingLayoutSettle = true
         }
         .onChange(of: store.writableAtlasURL) { _, newURL in
@@ -488,12 +483,6 @@ public struct GraphView: View {
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             AtlasDropHandler.handle(providers, store: store)
         }
-        .modifier(InspectorPresentation(
-            isPresented: $inspectorVisible,
-            useSheet: useSheetForInspector
-        ) {
-            inspectorContent
-        })
         .onChange(of: selectedNodeID) { oldValue, newValue in
             // Auto-open the panel the first time the user selects after
             // an empty-selection state. Subsequent navigations through
@@ -504,15 +493,22 @@ public struct GraphView: View {
             recordNavIfNeeded()
         }
         .onChange(of: activeLens) { _, _ in
+            filterRevision &+= 1
             refreshBridgeNodesIfNeeded()
+        }
+        .onChange(of: showPrivate) { _, _ in
+            filterRevision &+= 1
         }
         .onChange(of: highlightDepth) { _, newValue in
             // Persist immediately so the per-atlas hop dial survives
             // a restart even if the user never triggers a new layout
             // pass (which is the only other write path).
-            var snapshot = LayoutPersistence.load() ?? PersistedLayout()
-            snapshot.highlightDepth = newValue
-            Task.detached { LayoutPersistence.save(snapshot) }
+            let atlasURL = store.writableAtlasURL
+            Task.detached {
+                var snapshot = LayoutPersistence.load(for: atlasURL) ?? PersistedLayout()
+                snapshot.highlightDepth = newValue
+                LayoutPersistence.save(snapshot, for: atlasURL)
+            }
         }
         .onChange(of: store.graph.nodes.count) { _, _ in
             refreshBridgeNodesIfNeeded()
@@ -520,15 +516,6 @@ public struct GraphView: View {
         .onChange(of: store.graph.edges.count) { _, _ in
             refreshBridgeNodesIfNeeded()
         }
-        // Paywall sheet + entitlement reactions (purchase/restore/grant
-        // landing, scene-phase grant re-check, deep-link redemption),
-        // bundled into a modifier so the body stays type-checkable —
-        // same reason `AudioWiring` exists.
-        .modifier(EntitlementWiring(
-            entitlements: entitlements,
-            useProRenderer: $useProRenderer,
-            activeSheet: $activeSheet
-        ))
     }
 
     /// Recompute `bridgeNodeIDs` when the Systems lens is active.
@@ -729,15 +716,22 @@ public struct GraphView: View {
             store.loadStatus = "Pick a .gexf file."
             return
         }
-        let didStart = url.startAccessingSecurityScopedResource()
-        defer { if didStart { url.stopAccessingSecurityScopedResource() } }
-        do {
-            pendingGEXFDocument = try GEXFImporter.parse(fileURL: url)
-            pendingGEXFName = url.deletingPathExtension().lastPathComponent
-            store.loadStatus = "Parsed \(pendingGEXFDocument?.nodes.count ?? 0) nodes — pick destination folder…"
-            promptForGEXFDestination()
-        } catch {
-            store.loadStatus = "GEXF parse failed: \(error.localizedDescription)"
+        store.loadStatus = "Parsing \(url.lastPathComponent)…"
+        let basename = url.deletingPathExtension().lastPathComponent
+        Task {
+            let didStart = url.startAccessingSecurityScopedResource()
+            defer { if didStart { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let doc = try await Task.detached(priority: .userInitiated) {
+                    try GEXFImporter.parse(fileURL: url)
+                }.value
+                pendingGEXFDocument = doc
+                pendingGEXFName = basename
+                store.loadStatus = "Parsed \(doc.nodes.count) nodes / \(doc.edges.count) edges — pick destination folder…"
+                promptForGEXFDestination()
+            } catch {
+                store.loadStatus = "GEXF parse failed: \(error.localizedDescription)"
+            }
         }
     }
 
@@ -886,83 +880,6 @@ private struct AudioWiring: ViewModifier {
     }
 }
 
-// MARK: - Entitlement wiring
-
-/// Bundles the Pro paywall sheet and the entitlement-driven reactions so
-/// `GraphView.body` stays small enough to type-check (same rationale as
-/// `AudioWiring`): present the paywall and flip the renderer on when Pro
-/// lands.
-private struct EntitlementWiring: ViewModifier {
-    @ObservedObject var entitlements: EntitlementStore
-    @Binding var useProRenderer: Bool
-    @Binding var activeSheet: GraphView.ActiveSheet?
-
-    /// Synthesized `Bool` binding for the `.paywall` case — mirrors
-    /// `GraphView.sheetBinding(for:)`, which isn't reachable from here.
-    private var paywallPresented: Binding<Bool> {
-        Binding(
-            get: { activeSheet == .paywall },
-            set: { newValue in
-                if newValue {
-                    activeSheet = .paywall
-                } else if activeSheet == .paywall {
-                    activeSheet = nil
-                }
-            }
-        )
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .sheet(isPresented: paywallPresented) {
-                PaywallSheet(entitlements: entitlements, isPresented: paywallPresented)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .terraCognitaShowPaywall)) { _ in
-                activeSheet = .paywall
-            }
-            .onChange(of: entitlements.isPro) { _, nowPro in
-                // The moment Pro lands (purchase / restore), turn the
-                // renderer on and close the paywall.
-                if nowPro {
-                    useProRenderer = true
-                    if activeSheet == .paywall { activeSheet = nil }
-                }
-            }
-    }
-}
-
-// MARK: - Inspector adaptive presentation
-
-/// Picks between `.inspector(isPresented:)` (side panel, macOS + iPad
-/// regular width) and `.sheet(isPresented:)` (iPhone / iPad compact)
-/// based on `useSheet`. Keeps a single call-site in GraphView.
-private struct InspectorPresentation<InspectorContent: View>: ViewModifier {
-    @Binding var isPresented: Bool
-    let useSheet: Bool
-    @ViewBuilder var content: () -> InspectorContent
-
-    func body(content base: Content) -> some View {
-        if useSheet {
-            base.sheet(isPresented: $isPresented) {
-                content()
-                #if os(iOS)
-                    // Three detents — a small "peek" so the canvas stays
-                    // visible behind it, plus the standard medium/large.
-                    .presentationDetents([.fraction(0.28), .medium, .large])
-                    .presentationDragIndicator(.visible)
-                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                    .presentationContentInteraction(.scrolls)
-                #endif
-            }
-        } else {
-            base.inspector(isPresented: $isPresented) {
-                content()
-                    .inspectorColumnWidth(min: 280, ideal: 360, max: 520)
-            }
-        }
-    }
-}
-
 // MARK: - Subnet badge
 
 /// Modal that reviews duplicate-slug clusters found at atlas load and
@@ -1034,7 +951,9 @@ private struct DuplicateReviewSheet: View {
                 }
             }
         }
+        #if os(macOS)
         .frame(minWidth: 460, idealWidth: 560, minHeight: 460, idealHeight: 600)
+        #endif
     }
 }
 

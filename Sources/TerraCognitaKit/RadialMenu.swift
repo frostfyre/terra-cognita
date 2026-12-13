@@ -51,6 +51,9 @@ struct RadialMenu: View {
     /// Top-level actions. Sub-menus are reached by tapping a wedge
     /// with non-nil `children`.
     let actions: [Action]
+    /// Current iPhone Duo fold posture so the wheel avoids straddling
+    /// an active hinge crease and clamps cleanly on the cover display.
+    var duoPosture: DuoPosture = .unavailable
     /// Called when the user taps outside the wheel, OR taps the
     /// center while at the top level. Tapping center inside a
     /// sub-menu pops back to the parent instead.
@@ -94,37 +97,40 @@ struct RadialMenu: View {
         // shrunk + invisible), 1 when open. Drives radius, scale, and
         // opacity for both the center button and each satellite.
         let bloom: CGFloat = bloomed ? 1.0 : 0.0
-        ZStack {
-            // Full-screen dimmer + tap-to-cancel layer. Fades in with
-            // the wheel so the screen doesn't darken before the
-            // satellites have visibly appeared.
-            Color.black.opacity(0.30 * Double(bloom))
-                .contentShape(Rectangle())
-                .onTapGesture { onCancel() }
+        GeometryReader { geo in
+            let duoGeo = DuoLayoutGeometry.capture(from: geo, posture: duoPosture)
+            let clampedCenter = duoGeo.clampRadialCenter(
+                center,
+                wheelRadius: radius + satelliteSize * 0.5 + 10,
+                in: geo.size,
+                safeArea: geo.safeAreaInsets
+            )
+            ZStack {
+                // Full-screen dimmer + tap-to-cancel layer.
+                Color.black.opacity(0.30 * Double(bloom))
+                    .contentShape(Rectangle())
+                    .onTapGesture { onCancel() }
 
-            // Center button — cancel at root, back-arrow inside a sub-menu.
-            centerButton
-                .scaleEffect(0.5 + 0.5 * bloom)
-                .opacity(Double(bloom))
-
-            // Satellite buttons for the current menu level. Each one
-            // starts stacked at `center` (effective radius = 0) and
-            // springs outward to its final ring position.
-            ForEach(Array(visibleActions.enumerated()), id: \.element.id) { i, action in
-                let angle = angleFor(index: i, count: visibleActions.count)
-                let dx = cos(angle) * radius * bloom
-                let dy = sin(angle) * radius * bloom
-                satellite(action)
-                    .scaleEffect(0.4 + 0.6 * bloom)
+                // Center button — cancel at root, back-arrow inside a sub-menu.
+                centerButton(at: clampedCenter)
+                    .scaleEffect(0.5 + 0.5 * bloom)
                     .opacity(Double(bloom))
-                    .position(x: center.x + dx, y: center.y + dy)
-                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+
+                // Satellite buttons for the current menu level.
+                ForEach(Array(visibleActions.enumerated()), id: \.element.id) { i, action in
+                    let angle = angleFor(index: i, count: visibleActions.count)
+                    let dx = cos(angle) * radius * bloom
+                    let dy = sin(angle) * radius * bloom
+                    satellite(action)
+                        .scaleEffect(0.4 + 0.6 * bloom)
+                        .opacity(Double(bloom))
+                        .position(x: clampedCenter.x + dx, y: clampedCenter.y + dy)
+                        .transition(.scale(scale: 0.5).combined(with: .opacity))
+                }
             }
         }
         .ignoresSafeArea()
         .onAppear {
-            // Spring with a touch of overshoot so the wheel feels
-            // like it pops out of the user's finger.
             withAnimation(.spring(response: 0.35, dampingFraction: 0.65)) {
                 bloomed = true
             }
@@ -143,15 +149,13 @@ struct RadialMenu: View {
     // MARK: - Center button
 
     @ViewBuilder
-    private var centerButton: some View {
+    private func centerButton(at anchor: CGPoint) -> some View {
         if atRoot {
             Circle()
                 .fill(.purple.opacity(0.55))
                 .frame(width: 22, height: 22)
-                .position(center)
+                .position(anchor)
                 .onTapGesture {
-                    // `onCancel` is already wrapped in withAnimation
-                    // by the parent for the radialTarget = nil path.
                     onCancel()
                 }
         } else {
@@ -163,10 +167,10 @@ struct RadialMenu: View {
                     .lineLimit(1)
             }
             .frame(width: satelliteSize, height: satelliteSize)
-            .background(Color.purple.opacity(0.85), in: Circle())
+            .background(JewelPalette.amethyst.opacity(0.88), in: Circle())
             .foregroundStyle(.white)
             .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
-            .position(center)
+            .position(anchor)
             .onTapGesture { popLevel() }
         }
     }
@@ -206,7 +210,7 @@ struct RadialMenu: View {
                 if action.isChecked {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(.white, Color.green)
+                        .foregroundStyle(.white, JewelPalette.emerald)
                         .offset(x: 4, y: -4)
                 }
                 // Sub-menu hint — small chevron in the lower-right.
@@ -241,3 +245,96 @@ struct RadialMenu: View {
         return -.pi / 2 + Double(index) * step
     }
 }
+
+#if os(macOS)
+import AppKit
+
+/// Transparent macOS right-click catcher that fires `onRightClick` with the
+/// click location in SwiftUI's top-left local coordinate space without
+/// interfering with left-click, drag, hover, tap, pinch, or long-press.
+struct CanvasRightClickOverlay: NSViewRepresentable {
+    var onRightClick: @MainActor (CGPoint) -> Void
+
+    func makeNSView(context: Context) -> RightClickCatcherView {
+        let view = RightClickCatcherView()
+        view.onRightClick = onRightClick
+        return view
+    }
+
+    func updateNSView(_ nsView: RightClickCatcherView, context: Context) {
+        nsView.onRightClick = onRightClick
+    }
+}
+
+final class RightClickCatcherView: NSView {
+    var onRightClick: (@MainActor (CGPoint) -> Void)?
+    private nonisolated(unsafe) var monitor: Any?
+
+    override var isFlipped: Bool { true }
+
+    /// Never intercept normal pointer / gesture hit-testing.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        installMonitorIfNeeded()
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil {
+            removeMonitor()
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    deinit {
+        if let m = monitor {
+            NSEvent.removeMonitor(m)
+        }
+    }
+
+    private func installMonitorIfNeeded() {
+        guard monitor == nil, window != nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown]) { [weak self] event in
+            guard let self,
+                  let win = self.window,
+                  event.window === win,
+                  !self.isHiddenOrHasHiddenAncestor,
+                  win.attachedSheet == nil else {
+                return event
+            }
+            let local = self.convert(event.locationInWindow, from: nil)
+            // Keep top toolbar and clicks outside the canvas untouched.
+            guard self.bounds.contains(local), local.y >= 46 else {
+                return event
+            }
+            // Let right-clicks inside native controls (search box, inspector
+            // text editors, buttons) keep their standard AppKit menus.
+            if let hit = win.contentView?.hitTest(event.locationInWindow),
+               Self.isNativeControl(hit) {
+                return event
+            }
+            self.onRightClick?(local)
+            return nil
+        }
+    }
+
+    private func removeMonitor() {
+        if let m = monitor {
+            NSEvent.removeMonitor(m)
+            monitor = nil
+        }
+    }
+
+    private static func isNativeControl(_ view: NSView) -> Bool {
+        var cur: NSView? = view
+        while let v = cur {
+            if v is NSControl || v is NSTextView || v is NSScrollView {
+                return true
+            }
+            cur = v.superview
+        }
+        return false
+    }
+}
+#endif

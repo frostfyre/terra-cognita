@@ -8,11 +8,21 @@ import Foundation
 /// body become edges. Inline Dataview-style `key:: [[target]]` lines become
 /// typed edges (the `key` is stored as `relationshipType`).
 struct AtlasLoader {
+    /// Above this `.md` file count, `load()` drops full note prose after
+    /// extracting front-matter, titles, links, tags, and embeds so large
+    /// 5K–50K-node atlases don't exhaust iPhone RAM. Bodies load on demand
+    /// via `Node.resolvedMarkdownContent(atlasURL:)` when inspected or
+    /// queried by AI.
+    static let defaultLazyBodyThreshold: Int = 1_500
+
     let atlasURL: URL
     /// Per-atlas ontology + extractor toggles. Defaults preserve the
     /// original behavior; the JackalopeJunction-style case (tag- /
     /// embed-heavy atlases with few wikilinks) wants the extractors on.
     var config: AtlasConfig = .default
+    /// File-count threshold above which `node.markdownContent` is omitted
+    /// during bulk load and hydrated lazily on demand.
+    var lazyBodyThreshold: Int = AtlasLoader.defaultLazyBodyThreshold
 
     /// Resolves an atlas directory by trying, in order:
     ///   1. The Miyazaki demo atlas bundled with TerraCognitaKit (`Bundle.module`)
@@ -82,40 +92,105 @@ struct AtlasLoader {
             return (Graph(nodes: [:], edges: []), diag)
         }
 
-        var nodes: [String: Node] = [:]
-        // (sourceID, targetSlug, relationshipType?) — resolved in a second pass.
-        var pendingEdges: [(String, String, String?)] = []
-        // (sourceID, tagName) and (sourceID, embedFilename) for the
-        // synthetic-node extractors. Collected during file walk so we
-        // only re-scan each file once.
-        var pendingTagRefs: [(String, String)] = []
-        var pendingEmbedRefs: [(String, String)] = []
-
+        // Collect markdown file URLs first so large atlases (1K–50K files)
+        // can read and parse in parallel across Apple Silicon CPU cores
+        // while keeping node ID disambiguation 100% deterministic.
+        var mdURLs: [URL] = []
+        mdURLs.reserveCapacity(256)
         for case let url as URL in enumerator {
             diag.itemsWalked += 1
             guard url.pathExtension.lowercased() == "md" else { continue }
             diag.mdFilesFound += 1
-            let id = url.deletingPathExtension().lastPathComponent
+            let baseName = url.deletingPathExtension().lastPathComponent
             // Skip README and top-level atlas docs.
-            if id.uppercased() == "README" { continue }
+            if baseName.uppercased() == "README" { continue }
+            mdURLs.append(url)
+        }
 
-            // Encoding fallback chain. UTF-8 is the expected case;
-            // legacy / GEXF-imported files occasionally land as
-            // UTF-16 or Latin-1 and we want them to still render.
-            let raw: String = {
-                for enc in [String.Encoding.utf8,
-                            .utf16, .utf16LittleEndian, .utf16BigEndian,
-                            .isoLatin1, .windowsCP1252] {
-                    if let s = try? String(contentsOf: url, encoding: enc) {
-                        return s
+        struct ParsedFile: Sendable {
+            let url: URL
+            let baseName: String
+            let parentFolder: String
+            let parsed: MarkdownNoteParser.Parsed
+            let tags: [String]
+            let embeds: [String]
+        }
+
+        let extractTags = config.extractors.tags
+        let extractEmbeds = config.extractors.embeds
+
+        @Sendable
+        func readAndParse(_ url: URL) -> ParsedFile {
+            let baseName = url.deletingPathExtension().lastPathComponent
+            let parentFolder = url.deletingLastPathComponent().lastPathComponent
+            let raw = Self.readTextWithFallback(url: url)
+            let parsed = MarkdownNoteParser.parse(raw)
+            let tags = extractTags ? MarkdownNoteParser.extractTags(parsed.body) : []
+            let embeds = extractEmbeds ? MarkdownNoteParser.extractEmbeds(parsed.body) : []
+            return ParsedFile(
+                url: url,
+                baseName: baseName,
+                parentFolder: parentFolder,
+                parsed: parsed,
+                tags: tags,
+                embeds: embeds
+            )
+        }
+
+        let parsedFiles: [ParsedFile]
+        let fileCount = mdURLs.count
+        if fileCount >= 64 {
+            // Sort by path before parallel parse so colliding basenames
+            // resolve deterministically across runs and filesystems.
+            let sortedURLs = mdURLs.sorted { $0.path < $1.path }
+            var slots = [ParsedFile?](repeating: nil, count: fileCount)
+            let workerCount = min(max(ProcessInfo.processInfo.activeProcessorCount, 2), 8)
+            let chunkSize = (fileCount + workerCount - 1) / workerCount
+            slots.withUnsafeMutableBufferPointer { buf in
+                let box = AtlasSendableMutablePtr(base: buf.baseAddress!)
+                DispatchQueue.concurrentPerform(iterations: workerCount) { worker in
+                    let start = worker * chunkSize
+                    let end = min(start + chunkSize, fileCount)
+                    guard start < end else { return }
+                    for i in start..<end {
+                        box.base[i] = readAndParse(sortedURLs[i])
                     }
                 }
-                return ""
-            }()
-            let parsed = MarkdownNoteParser.parse(raw)
+            }
+            parsedFiles = slots.compactMap { $0 }
+        } else {
+            parsedFiles = mdURLs.map(readAndParse)
+        }
 
-            var attributes = parsed.frontMatter
-            attributes["folder"] = url.deletingLastPathComponent().lastPathComponent
+        let deferBodies = fileCount >= lazyBodyThreshold
+        var nodes: [String: Node] = [:]
+        nodes.reserveCapacity(parsedFiles.count)
+        // (sourceID, targetSlug, relationshipType?) — resolved in a second pass.
+        var pendingEdges: [(String, String, String?)] = []
+        pendingEdges.reserveCapacity(parsedFiles.count * 2)
+        // (sourceID, tagName) and (sourceID, embedFilename) for the
+        // synthetic-node extractors.
+        var pendingTagRefs: [(String, String)] = []
+        var pendingEmbedRefs: [(String, String)] = []
+
+        for file in parsedFiles {
+            let baseName = file.baseName
+            let parentFolder = file.parentFolder
+
+            // Disambiguate colliding basenames across subfolders (e.g.
+            // `2024/notes.md` and `2025/notes.md`) instead of silently
+            // overwriting the first file.
+            let id: String = {
+                if nodes[baseName] == nil { return baseName }
+                let qualified = "\(parentFolder)/\(baseName)"
+                if nodes[qualified] == nil { return qualified }
+                var suffix = 2
+                while nodes["\(qualified)-\(suffix)"] != nil { suffix += 1 }
+                return "\(qualified)-\(suffix)"
+            }()
+
+            var attributes = file.parsed.frontMatter
+            attributes["folder"] = parentFolder
             // Default a "type" if front-matter didn't supply one — derived
             // from the containing folder (concepts → concept, etc.).
             if attributes["type"] == nil {
@@ -125,32 +200,53 @@ struct AtlasLoader {
                 }
             }
 
-            var node = Node(id: id, label: parsed.title ?? id)
+            var node = Node(id: id, label: file.parsed.title ?? baseName)
             node.attributes = attributes
-            node.filePath = url.path
-            node.markdownContent = parsed.body
+            node.filePath = file.url.path
+            node.markdownContent = deferBodies ? nil : file.parsed.body
             nodes[id] = node
 
-            for link in parsed.links {
+            for link in file.parsed.links {
                 pendingEdges.append((id, link.target, link.relationshipType))
             }
-            if config.extractors.tags {
-                for tag in MarkdownNoteParser.extractTags(parsed.body) {
-                    pendingTagRefs.append((id, tag))
-                }
+            for tag in file.tags {
+                pendingTagRefs.append((id, tag))
             }
-            if config.extractors.embeds {
-                for embed in MarkdownNoteParser.extractEmbeds(parsed.body) {
-                    pendingEmbedRefs.append((id, embed))
-                }
+            for embed in file.embeds {
+                pendingEmbedRefs.append((id, embed))
             }
         }
 
-        // Resolve wikilinks to known nodes. Wikilinks point at filenames
-        // (case-insensitively); build a slug index that handles both forms.
+        // Resolve wikilinks to known nodes. Index by:
+        //   1. Node id / filename slug (highest priority)
+        //   2. `# Heading` display label (so `[[Hayao Miyazaki]]` resolves
+        //      to `hayao-miyazaki.md` instead of spawning a ghost node)
+        //   3. `folder/basename` relative path
+        //   4. Front-matter `aliases:` entries
         var slugIndex: [String: String] = [:]
+        slugIndex.reserveCapacity(nodes.count * 3)
         for id in nodes.keys {
             slugIndex[id.lowercased()] = id
+        }
+        for (id, node) in nodes {
+            let labelKey = node.label.lowercased()
+            if slugIndex[labelKey] == nil {
+                slugIndex[labelKey] = id
+            }
+            if let folder = node.attributes["folder"], !folder.isEmpty {
+                let pathKey = "\(folder)/\(id)".lowercased()
+                if slugIndex[pathKey] == nil {
+                    slugIndex[pathKey] = id
+                }
+            }
+            if let aliases = node.attributes["aliases"] ?? node.attributes["alias"] {
+                for alias in aliases.split(separator: ",") {
+                    let key = alias.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                    if !key.isEmpty && slugIndex[key] == nil {
+                        slugIndex[key] = id
+                    }
+                }
+            }
         }
 
         var edges: [Edge] = []
@@ -166,7 +262,12 @@ struct AtlasLoader {
         }
 
         for (sourceID, targetSlug, kind) in pendingEdges {
-            if let targetID = slugIndex[targetSlug.lowercased()] {
+            let trimmedTarget = targetSlug.trimmingCharacters(in: .whitespacesAndNewlines)
+            let lowerTarget = trimmedTarget.lowercased()
+            // Also try bare basename if the wikilink carries a folder prefix
+            // like `[[people/hayao-miyazaki]]`.
+            let bareComponent = lowerTarget.split(separator: "/").last.map(String.init) ?? lowerTarget
+            if let targetID = slugIndex[lowerTarget] ?? slugIndex[bareComponent] {
                 addEdge(source: sourceID, target: targetID, kind: kind)
             } else if config.extractors.placeholders {
                 // Dangling wikilink — surface as a hollow placeholder
@@ -226,6 +327,22 @@ struct AtlasLoader {
 
         return (Graph(nodes: nodes, edges: edges), diag)
     }
+
+    /// Reads file bytes once and decodes via UTF-8 fast path, falling back
+    /// through UTF-16 / Latin-1 / Windows-1252 without reopening the file.
+    static func readTextWithFallback(url: URL) -> String {
+        guard let data = try? Data(contentsOf: url) else { return "" }
+        if let s = String(data: data, encoding: .utf8) { return s }
+        for enc in [String.Encoding.utf16, .utf16LittleEndian, .utf16BigEndian,
+                    .isoLatin1, .windowsCP1252] {
+            if let s = String(data: data, encoding: enc) { return s }
+        }
+        return ""
+    }
+}
+
+private struct AtlasSendableMutablePtr<T>: @unchecked Sendable {
+    let base: UnsafeMutablePointer<T>
 }
 
 // MARK: - Markdown note parsing
@@ -233,14 +350,14 @@ struct AtlasLoader {
 /// Lightweight parser for the atlas's note format: YAML front-matter,
 /// a `# Heading`, body text, and Obsidian/Dataview wikilinks.
 enum MarkdownNoteParser {
-    struct Parsed {
+    struct Parsed: Sendable {
         var frontMatter: [String: String] = [:]
         var title: String?
         var body: String = ""
         var links: [Link] = []
     }
 
-    struct Link {
+    struct Link: Sendable {
         let target: String          // The file slug (before `|`, before `#`)
         let relationshipType: String?  // The key of a `key:: [[target]]` line, if any
     }
@@ -253,6 +370,19 @@ enum MarkdownNoteParser {
     /// otherwise produce empty renders on iOS via SwiftUI's
     /// AttributedString markdown parser.
     static func sanitize(_ raw: String) -> String {
+        // Zero-allocation fast path: 99%+ of markdown files are clean LF UTF-8
+        // with no BOM, CR, or disallowed control scalars.
+        var needsWork = raw.hasPrefix("\u{FEFF}")
+        if !needsWork {
+            for b in raw.utf8 {
+                if (b < 0x20 && b != 0x0A && b != 0x09) || b == 0x7F {
+                    needsWork = true
+                    break
+                }
+            }
+        }
+        if !needsWork { return raw }
+
         var s = raw
         // Strip UTF-8 BOM (U+FEFF) at the very start, if present.
         if s.hasPrefix("\u{FEFF}") {
@@ -313,19 +443,32 @@ enum MarkdownNoteParser {
         return result
     }
 
-    /// Extracts every `[[wikilink]]` from the text. Lines that look like
-    /// `key:: [[target]]` produce links tagged with `relationshipType = key`.
+    // Pre-compiled once for the process lifetime — avoids compiling 3
+    // regexes per `.md` file on large folders (30K+ compiles on 10K notes).
+    private static let linkRegex = try! NSRegularExpression(
+        pattern: #"(?<!!)\[\[([^\]\n|#]+)(?:[#|][^\]\n]*)?\]\]"#
+    )
+    private static let tagRegex = try! NSRegularExpression(
+        pattern: #"(?:^|\s)#([A-Za-z][\w-]*)"#
+    )
+    private static let embedRegex = try! NSRegularExpression(
+        pattern: #"!\[\[([^\]\n|]+)(?:\|[^\]\n]*)?\]\]"#
+    )
+
+    /// Extracts every `[[wikilink]]` (excluding `![[embed]]`) from the text.
+    /// Lines that look like `key:: [[target]]` produce typed edges.
     static func extractLinks(_ text: String) -> [Link] {
+        // Fast skip when the note body contains no wikilinks at all.
+        guard text.contains("[[") else { return [] }
         var links: [Link] = []
-        let linkPattern = #"\[\[([^\]\n|#]+)(?:[#|][^\]\n]*)?\]\]"#
-        guard let linkRegex = try? NSRegularExpression(pattern: linkPattern) else { return [] }
 
         for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            // Avoid NSString bridging & regex dispatch on prose lines without `[[`.
+            guard rawLine.contains("[[") else { continue }
             let line = String(rawLine)
             let nsLine = line as NSString
             let fullRange = NSRange(location: 0, length: nsLine.length)
 
-            // Detect Dataview `key:: ...` lines (key is leading bareword before `::`).
             var relType: String?
             if let dvRange = line.range(of: "::") {
                 let prefix = line[..<dvRange.lowerBound]
@@ -347,27 +490,18 @@ enum MarkdownNoteParser {
         return links
     }
 
-    /// Extracts every `#tag` from the body — case-preserved bareword
-    /// after a `#`, must start with a letter so URL-fragment links and
-    /// markdown headings (`# heading`) don't match.
     static func extractTags(_ text: String) -> [String] {
-        let pattern = #"(?:^|\s)#([A-Za-z][\w-]*)"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         let ns = text as NSString
-        let matches = regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        let matches = tagRegex.matches(in: text, range: NSRange(location: 0, length: ns.length))
         return matches.compactMap { m -> String? in
             guard m.numberOfRanges >= 2 else { return nil }
             return ns.substring(with: m.range(at: 1))
         }
     }
 
-    /// Extracts every `![[filename]]` (with optional `|alt`) — only
-    /// the bare filename is returned.
     static func extractEmbeds(_ text: String) -> [String] {
-        let pattern = #"!\[\[([^\]\n|]+)(?:\|[^\]\n]*)?\]\]"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         let ns = text as NSString
-        let matches = regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        let matches = embedRegex.matches(in: text, range: NSRange(location: 0, length: ns.length))
         return matches.compactMap { m -> String? in
             guard m.numberOfRanges >= 2 else { return nil }
             return ns.substring(with: m.range(at: 1))

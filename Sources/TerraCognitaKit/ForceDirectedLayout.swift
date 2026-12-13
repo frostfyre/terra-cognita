@@ -9,6 +9,10 @@ import CoreGraphics
 /// Pure value-typed inputs and outputs so it's safe to run on a background
 /// `Task` and hand the result back to the main actor.
 struct ForceDirectedLayout: Sendable {
+    /// Bumped whenever physics tuning changes meaningfully so cached
+    /// `layout.json` files recompute once with the improved proportions.
+    static let tuningVersion: Int = 2
+
     /// Iteration count. The simulation converges visibly by ~120 on
     /// the atlas scale we ship at; the rest of the runs just refine
     /// the look. 160 strikes the balance between snappy and pretty.
@@ -17,8 +21,11 @@ struct ForceDirectedLayout: Sendable {
     var idealEdgeLength: Double = 140
     /// Multiplier on the cooling temperature curve. Bigger = larger steps.
     var temperatureScale: Double = 1.6
-    /// Pulls every node weakly toward (0, 0). Bigger = tighter ball.
-    var gravity: Double = 0.025
+    /// Base gravity pulling nodes gently toward (0, 0) inside the core.
+    /// Beyond the core radius, radial gravity ramps up smoothly so
+    /// low-degree and disconnected outer nodes form a tight halo
+    /// around the constellation rather than flying 10× away.
+    var gravity: Double = 0.24
 
     func compute(nodeIDs: [String], edges: [(String, String)]) -> [String: CGPoint] {
         let n = nodeIDs.count
@@ -70,12 +77,50 @@ struct ForceDirectedLayout: Sendable {
                 // Build tree per iteration — particles have moved.
                 var tree = BarnesHutTree(particleCount: n)
                 tree.build(px: px, py: py)
-                for i in 0..<n {
-                    let (fx, fy) = tree.repulsion(
-                        onParticleAt: px[i], py: py[i],
-                        kSquared: kSquared, theta: theta)
-                    dx[i] += fx
-                    dy[i] += fy
+
+                // Parallelize read-only tree walks across Apple Silicon CPU
+                // cores for large graphs. Each worker owns a disjoint slice of
+                // `dx`/`dy` and reuses one stack buffer across all its nodes
+                // (eliminating millions of per-node heap allocations).
+                let workerCount = min(max(ProcessInfo.processInfo.activeProcessorCount, 1),
+                                      max(1, n / 128))
+                if workerCount > 1 {
+                    let readOnlyTree = tree
+                    let readPx = px
+                    let readPy = py
+                    let chunkSize = (n + workerCount - 1) / workerCount
+                    dx.withUnsafeMutableBufferPointer { dxBuf in
+                        dy.withUnsafeMutableBufferPointer { dyBuf in
+                            let dxBox = SendableMutablePtr(base: dxBuf.baseAddress!)
+                            let dyBox = SendableMutablePtr(base: dyBuf.baseAddress!)
+                            DispatchQueue.concurrentPerform(iterations: workerCount) { worker in
+                                let start = worker * chunkSize
+                                let end = min(start + chunkSize, n)
+                                guard start < end else { return }
+                                var stack: [Int] = []
+                                stack.reserveCapacity(64)
+                                for i in start..<end {
+                                    let (fx, fy) = readOnlyTree.repulsion(
+                                        onParticleAt: readPx[i], py: readPy[i],
+                                        kSquared: kSquared, theta: theta,
+                                        stack: &stack)
+                                    dxBox.base[i] += fx
+                                    dyBox.base[i] += fy
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    var stack: [Int] = []
+                    stack.reserveCapacity(64)
+                    for i in 0..<n {
+                        let (fx, fy) = tree.repulsion(
+                            onParticleAt: px[i], py: py[i],
+                            kSquared: kSquared, theta: theta,
+                            stack: &stack)
+                        dx[i] += fx
+                        dy[i] += fy
+                    }
                 }
             } else {
                 // Repulsive forces — every pair (O(n²)).
@@ -111,10 +156,22 @@ struct ForceDirectedLayout: Sendable {
                 dy[j] += ddy * force
             }
 
-            // Gravity toward origin so disconnected components don't drift away.
+            // Scale-invariant radial gravity: gentle inside the core so
+            // clusters breathe and separate organically, ramping smoothly
+            // outside the core radius (~0.65 * k * sqrt(n)) so peripheral
+            // leaves and disconnected islands orbit snugly near the core.
+            let coreRadius = max(k * 1.5, k * sqrt(Double(n)) * 0.65)
             for i in 0..<n {
-                dx[i] -= px[i] * gravity
-                dy[i] -= py[i] * gravity
+                let r = sqrt(px[i] * px[i] + py[i] * py[i])
+                let pull: Double
+                if r > coreRadius {
+                    let excessRatio = min(3.0, (r - coreRadius) / coreRadius)
+                    pull = gravity * (1.0 + 3.0 * excessRatio)
+                } else {
+                    pull = gravity
+                }
+                dx[i] -= px[i] * pull
+                dy[i] -= py[i] * pull
             }
 
             // Cooling schedule: large early steps, shrinking to ~1 by the end.
@@ -128,6 +185,8 @@ struct ForceDirectedLayout: Sendable {
             }
         }
 
+        Self.compactOutliers(px: &px, py: &py, idealEdgeLength: k)
+
         var out: [String: CGPoint] = [:]
         out.reserveCapacity(n)
         for i in 0..<n {
@@ -135,6 +194,46 @@ struct ForceDirectedLayout: Sendable {
         }
         return out
     }
+
+    /// Gently tethers extreme peripheral / disconnected outliers toward
+    /// the rim of the main constellation while preserving exact angle,
+    /// relative ordering, and zero distortion inside the core (<= 1.35× p75).
+    private static func compactOutliers(px: inout [Double],
+                                        py: inout [Double],
+                                        idealEdgeLength k: Double) {
+        let n = px.count
+        guard n >= 6 else { return }
+
+        // Compute centroid and radial distances from it.
+        var cx = 0.0, cy = 0.0
+        for i in 0..<n { cx += px[i]; cy += py[i] }
+        cx /= Double(n)
+        cy /= Double(n)
+
+        var radii = [Double](repeating: 0, count: n)
+        for i in 0..<n {
+            radii[i] = hypot(px[i] - cx, py[i] - cy)
+        }
+        let sorted = radii.sorted()
+        let p75 = max(sorted[(n * 3) / 4], k * 1.2)
+        let softRim = p75 * 1.35
+        let maxAdditionalSpan = p75 * 0.65
+
+        for i in 0..<n {
+            let r = radii[i]
+            guard r > softRim else { continue }
+            let excess = r - softRim
+            // Smooth monotonic compression: asymptotically approaches softRim + maxAdditionalSpan (~2.0× p75).
+            let compressed = softRim + (excess * maxAdditionalSpan) / (excess + maxAdditionalSpan)
+            let ratio = compressed / r
+            px[i] = cx + (px[i] - cx) * ratio
+            py[i] = cy + (py[i] - cy) * ratio
+        }
+    }
+}
+
+private struct SendableMutablePtr<T>: @unchecked Sendable {
+    let base: UnsafeMutablePointer<T>
 }
 
 // MARK: - Barnes-Hut quadtree
@@ -149,13 +248,17 @@ struct ForceDirectedLayout: Sendable {
 /// reference-counted node pointers. This is the perf-critical
 /// difference between "Barnes-Hut speeds layout up" and "Barnes-Hut
 /// is slower than the naive O(n²) at our scale."
-private struct BarnesHutTree {
+private struct BarnesHutTree: Sendable {
+    /// Maximum tree depth to guard against infinite subdivision when
+    /// two particles land on identical coordinates.
+    private static let maxDepth = 24
+
     /// Flat node storage. Index 0 is always the root.
     private var nodes: [Node] = []
     /// Bounds derived from particle extents at build time.
     private var rootBounds: Bounds = Bounds()
 
-    struct Node {
+    struct Node: Sendable {
         /// Bounds of this node's region.
         var bounds: Bounds = Bounds()
         /// Sum of x · mass over all contained particles.
@@ -170,12 +273,12 @@ private struct BarnesHutTree {
         /// starting at this index, in NW / NE / SW / SE order.
         var firstChild: Int = -1
         /// Particle index when this is a leaf with a single body.
-        /// `-1` means no particle (empty leaf, possible during
-        /// the temporary state of subdivision).
+        /// `-1` means empty leaf; `-2` means co-located multi-body leaf
+        /// capped at `maxDepth`.
         var particle: Int = -1
     }
 
-    struct Bounds {
+    struct Bounds: Sendable {
         var xMin: Double = 0
         var yMin: Double = 0
         var xMax: Double = 0
@@ -215,13 +318,14 @@ private struct BarnesHutTree {
         nodes.append(root)
 
         for i in 0..<n {
-            insert(particle: i, px: px, py: py, into: 0)
+            insert(particle: i, px: px, py: py, into: 0, depth: 0)
         }
     }
 
     private mutating func insert(particle p: Int,
                                  px: [Double], py: [Double],
-                                 into idx: Int) {
+                                 into idx: Int,
+                                 depth: Int) {
         // Accumulate COM along the way down.
         let x = px[p], y = py[p]
         nodes[idx].sumX += x
@@ -235,62 +339,64 @@ private struct BarnesHutTree {
                 nodes[idx].particle = p
                 return
             }
+            // Guard against co-located particles causing unbounded subdivision.
+            if depth >= Self.maxDepth || nodes[idx].bounds.size < 1e-6 {
+                nodes[idx].particle = -2
+                return
+            }
             // Occupied leaf — subdivide. Move the resident
             // particle into the right child, then recurse for
             // the new one too.
             let resident = nodes[idx].particle
             nodes[idx].particle = -1
             subdivide(idx)
-            placeIntoChild(particle: resident,
-                           px: px, py: py, of: idx)
+            if resident >= 0 {
+                placeIntoChild(particle: resident,
+                               px: px, py: py, of: idx, depth: depth + 1)
+            }
         }
-        placeIntoChild(particle: p, px: px, py: py, of: idx)
+        placeIntoChild(particle: p, px: px, py: py, of: idx, depth: depth + 1)
     }
 
     private mutating func subdivide(_ idx: Int) {
-        let parentBounds = nodes[idx].bounds
-        let mx = parentBounds.cx
-        let my = parentBounds.cy
+        let b = nodes[idx].bounds
+        let mx = b.cx
+        let my = b.cy
         let firstChild = nodes.count
-        // NW, NE, SW, SE — order chosen so child(particle) below
-        // can map (x>=mx, y>=my) → 0..3 with a single bit-shift.
-        let childBounds: [Bounds] = [
-            Bounds(xMin: parentBounds.xMin, yMin: parentBounds.yMin,
-                   xMax: mx, yMax: my),                                // NW (0)
-            Bounds(xMin: mx, yMin: parentBounds.yMin,
-                   xMax: parentBounds.xMax, yMax: my),                 // NE (1)
-            Bounds(xMin: parentBounds.xMin, yMin: my,
-                   xMax: mx, yMax: parentBounds.yMax),                 // SW (2)
-            Bounds(xMin: mx, yMin: my,
-                   xMax: parentBounds.xMax, yMax: parentBounds.yMax),  // SE (3)
-        ]
-        for b in childBounds {
-            var child = Node()
-            child.bounds = b
-            nodes.append(child)
-        }
+        // NW, NE, SW, SE — appended directly with zero temporary array allocation.
+        var nw = Node(); nw.bounds = Bounds(xMin: b.xMin, yMin: b.yMin, xMax: mx, yMax: my)
+        var ne = Node(); ne.bounds = Bounds(xMin: mx, yMin: b.yMin, xMax: b.xMax, yMax: my)
+        var sw = Node(); sw.bounds = Bounds(xMin: b.xMin, yMin: my, xMax: mx, yMax: b.yMax)
+        var se = Node(); se.bounds = Bounds(xMin: mx, yMin: my, xMax: b.xMax, yMax: b.yMax)
+        nodes.append(nw)
+        nodes.append(ne)
+        nodes.append(sw)
+        nodes.append(se)
         nodes[idx].firstChild = firstChild
     }
 
     private mutating func placeIntoChild(particle p: Int,
                                          px: [Double], py: [Double],
-                                         of idx: Int) {
+                                         of idx: Int,
+                                         depth: Int) {
         let parentBounds = nodes[idx].bounds
         let east = px[p] >= parentBounds.cx ? 1 : 0
         let south = py[p] >= parentBounds.cy ? 2 : 0
         let child = nodes[idx].firstChild + east + south
-        insert(particle: p, px: px, py: py, into: child)
+        insert(particle: p, px: px, py: py, into: child, depth: depth)
     }
 
     /// Repulsion accumulator for a single source particle, walking
-    /// the tree iteratively (no recursion → much cheaper at scale).
+    /// the tree iteratively using a caller-owned reusable stack buffer
+    /// (zero heap allocations per particle).
     func repulsion(onParticleAt x: Double, py y: Double,
-                   kSquared: Double, theta: Double) -> (Double, Double) {
+                   kSquared: Double, theta: Double,
+                   stack: inout [Int]) -> (Double, Double) {
         guard !nodes.isEmpty else { return (0, 0) }
         var fx = 0.0
         var fy = 0.0
-        var stack: [Int] = [0]
-        stack.reserveCapacity(64)
+        stack.removeAll(keepingCapacity: true)
+        stack.append(0)
         let thetaSq = theta * theta
 
         while let idx = stack.popLast() {
@@ -301,16 +407,17 @@ private struct BarnesHutTree {
             let cy = node.sumY / mass
             var ddx = x - cx
             var ddy = y - cy
-            let distSq = max(ddx * ddx + ddy * ddy, 0.0001)
+            let rawDistSq = ddx * ddx + ddy * ddy
+            let distSq = max(rawDistSq, 0.0001)
             let s = node.bounds.size
 
             // Use this cell as a point-mass if it's a leaf or the
             // size/distance criterion is satisfied (s/d < theta).
             let isLeaf = node.firstChild == -1
             if isLeaf || (s * s) < thetaSq * distSq {
-                // Skip self-interaction — leaf containing the same
-                // particle as the query (distSq is tiny).
-                if isLeaf && node.particle >= 0 && distSq < 0.0001 {
+                // Skip self-interaction — single-particle leaf containing
+                // the query particle itself.
+                if isLeaf && node.particle >= 0 && rawDistSq < 0.0001 {
                     continue
                 }
                 let dist = sqrt(distSq)

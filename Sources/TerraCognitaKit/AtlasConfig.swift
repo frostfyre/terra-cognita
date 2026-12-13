@@ -108,19 +108,19 @@ struct AtlasConfig: Equatable {
     static let `default` = AtlasConfig(
         mode: .continuity,
         types: [
-            TypeSpec(name: "person",      color: .cyan,   icon: "person.fill",      folder: "people"),
-            TypeSpec(name: "concept",     color: .yellow, icon: "lightbulb.fill",   folder: "concepts"),
-            TypeSpec(name: "institution", color: .mint,   icon: "building.2.fill",  folder: "institutions"),
-            TypeSpec(name: "event",       color: .orange, icon: "calendar",         folder: "events"),
-            TypeSpec(name: "work",        color: .pink,   icon: "book.fill",        folder: "works"),
+            TypeSpec(name: "person",      color: JewelPalette.sapphire,   icon: "person.fill",      folder: "people"),
+            TypeSpec(name: "concept",     color: JewelPalette.topaz,      icon: "lightbulb.fill",   folder: "concepts"),
+            TypeSpec(name: "institution", color: JewelPalette.emerald,    icon: "building.2.fill",  folder: "institutions"),
+            TypeSpec(name: "event",       color: JewelPalette.garnet,     icon: "calendar",         folder: "events"),
+            TypeSpec(name: "work",        color: JewelPalette.ruby,       icon: "book.fill",        folder: "works"),
             // Synthetic types — the loader's extractors stamp these
             // onto nodes that don't come from `.md` files. Custom
             // configs that omit these still get a sensible fallback
             // color because the typeSpec lookup is case-insensitive
-            // and missing types fall through to white.
-            TypeSpec(name: "tag",         color: .green,  icon: "tag.fill",                 folder: nil),
-            TypeSpec(name: "embed",       color: .indigo, icon: "photo.fill",               folder: nil),
-            TypeSpec(name: "placeholder", color: .gray,   icon: "questionmark.circle.fill", folder: nil),
+            // and missing types fall through to moonstone pearl.
+            TypeSpec(name: "tag",         color: JewelPalette.jade,       icon: "tag.fill",                 folder: nil),
+            TypeSpec(name: "embed",       color: JewelPalette.amethyst,   icon: "photo.fill",               folder: nil),
+            TypeSpec(name: "placeholder", color: JewelPalette.moonstone,  icon: "questionmark.circle.fill", folder: nil),
         ],
         eras: [
             EraSpec(name: "pre-conscious",           weight: 0),
@@ -192,13 +192,10 @@ struct AtlasConfig: Equatable {
     /// used.
     static let syntheticTypeNames: Set<String> = ["tag", "embed", "placeholder"]
 
-    /// Palette for types the network uses but the config doesn't
+    /// Jewel-tone palette for types the network uses but the config doesn't
     /// declare — so synthesized lenses/legend entries still get a
-    /// stable, distinct color instead of all-white.
-    private static let synthesizedPalette: [Color] = [
-        .cyan, .yellow, .mint, .orange, .pink,
-        .purple, .teal, .red, .blue, .brown, .indigo
-    ]
+    /// stable, distinct gemstone color instead of all-white.
+    private static let synthesizedPalette: [Color] = JewelPalette.typeRotation
 
     private static func synthesizedSpec(name: String, index: Int) -> TypeSpec {
         TypeSpec(name: name,
@@ -338,8 +335,10 @@ struct AtlasConfig: Equatable {
     /// NSColor / UIColor bridging. Falls back to a SwiftUI named color
     /// for the defaults so the YAML stays human-friendly.
     private func serializeColor(_ color: Color) -> String {
-        // Quick named-color match for the common defaults so output
-        // reads as `cyan` rather than `#00FFFF`.
+        if let jewelName = JewelPalette.canonicalName(for: color) {
+            return jewelName
+        }
+        // Quick named-color match for standard SwiftUI colors.
         let knownPairs: [(Color, String)] = [
             (.red, "red"), (.orange, "orange"), (.yellow, "yellow"),
             (.green, "green"), (.mint, "mint"), (.teal, "teal"),
@@ -590,20 +589,23 @@ extension AtlasConfig {
         if trimmed.hasPrefix("#") {
             return colorFromHex(String(trimmed.dropFirst()))
         }
+        if let jewel = JewelPalette.color(named: trimmed) {
+            return jewel
+        }
         switch trimmed.lowercased() {
-        case "red":     return .red
-        case "orange":  return .orange
-        case "yellow":  return .yellow
-        case "green":   return .green
-        case "mint":    return .mint
-        case "teal":    return .teal
-        case "cyan":    return .cyan
-        case "blue":    return .blue
-        case "indigo":  return .indigo
-        case "purple":  return .purple
-        case "pink":    return .pink
-        case "brown":   return .brown
-        case "gray", "grey": return .gray
+        case "red":     return JewelPalette.garnet
+        case "orange":  return JewelPalette.garnet
+        case "yellow":  return JewelPalette.topaz
+        case "green":   return JewelPalette.jade
+        case "mint":    return JewelPalette.emerald
+        case "teal":    return JewelPalette.tourmaline
+        case "cyan":    return JewelPalette.sapphire
+        case "blue":    return JewelPalette.sapphire
+        case "indigo":  return JewelPalette.lapis
+        case "purple":  return JewelPalette.amethyst
+        case "pink":    return JewelPalette.ruby
+        case "brown":   return JewelPalette.smokyQuartz
+        case "gray", "grey": return JewelPalette.moonstone
         case "white":   return .white
         case "black":   return .black
         case "primary", "secondary": return .secondary

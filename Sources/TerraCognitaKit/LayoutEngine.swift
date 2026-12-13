@@ -287,12 +287,20 @@ enum LayoutEngine {
         return out
     }
 
-    // MARK: - No-overlap post-pass
+    // MARK: - No-overlap post-pass (O(N) spatial-hash accelerated)
+
+    private struct GridCell: Hashable {
+        let gx: Int
+        let gy: Int
+    }
 
     /// Iteratively push colliding nodes apart until no pair sits closer
     /// than `minDistance`. Position-stable for non-overlapping nodes
-    /// (idempotent when there's nothing to fix). Runs in O(n² · iters)
-    /// — fine for atlas scale.
+    /// (idempotent when there's nothing to fix).
+    ///
+    /// Uses a uniform spatial-hash grid (`cellSize = minDistance`) over
+    /// contiguous arrays so each iteration runs in ~O(N) rather than O(N²),
+    /// keeping 5K–50K node atlases fast and responsive.
     ///
     /// Default `minDistance` of 130 is calibrated to clear the label
     /// pills (≈120pt wide at default zoom) rather than just the node
@@ -306,61 +314,136 @@ enum LayoutEngine {
                                  pinned: Set<String> = [],
                                  minDistance: CGFloat = 130,
                                  iterations: Int = 14) -> [String: CGPoint] {
-        guard positions.count > 1 else { return positions }
-        var out = positions
-        let ids = Array(positions.keys)
+        let n = positions.count
+        guard n > 1, minDistance > 0 else { return positions }
+
+        var ids: [String] = []
+        ids.reserveCapacity(n)
+        var pts: ContiguousArray<CGPoint> = []
+        pts.reserveCapacity(n)
+        var isPinned: ContiguousArray<Bool> = []
+        isPinned.reserveCapacity(n)
+
+        for (id, pt) in positions {
+            ids.append(id)
+            pts.append(pt)
+            isPinned.append(pinned.contains(id))
+        }
+
         let minDistSq = minDistance * minDistance
+        let invCell = 1.0 / minDistance
+        var buckets: [GridCell: [Int]] = [:]
+        buckets.reserveCapacity(n)
 
         for _ in 0..<iterations {
+            buckets.removeAll(keepingCapacity: true)
+            for i in 0..<n {
+                let cell = GridCell(
+                    gx: Int(floor(pts[i].x * invCell)),
+                    gy: Int(floor(pts[i].y * invCell))
+                )
+                buckets[cell, default: []].append(i)
+            }
+
             var moved = false
-            for i in 0..<ids.count {
-                let a = ids[i]
-                guard var pa = out[a] else { continue }
-                for j in (i + 1)..<ids.count {
-                    let b = ids[j]
-                    guard var pb = out[b] else { continue }
-                    let dx = pb.x - pa.x
-                    let dy = pb.y - pa.y
-                    let distSq = dx * dx + dy * dy
-                    if distSq >= minDistSq || distSq == 0 {
-                        if distSq == 0 {
-                            // Co-located: nudge along a deterministic axis
-                            // so iteration can take over from there.
-                            pb.x += 0.1
-                            out[b] = pb
+            for (cell, indices) in buckets {
+                // Check pairs inside the same cell + 4 forward neighbor cells
+                // (E, SW, S, SE) so every unordered pair across adjacent cells
+                // is visited exactly once without duplicate checks.
+                for aPos in 0..<indices.count {
+                    let i = indices[aPos]
+                    for bPos in (aPos + 1)..<indices.count {
+                        let j = indices[bPos]
+                        if resolvePair(i: i, j: j,
+                                       pts: &pts, isPinned: isPinned,
+                                       minDistance: minDistance,
+                                       minDistSq: minDistSq) {
+                            moved = true
                         }
-                        continue
                     }
-                    let dist = sqrt(distSq)
-                    let overlap = (minDistance - dist) / 2
-                    let nx = dx / dist
-                    let ny = dy / dist
-                    let aPinned = pinned.contains(a)
-                    let bPinned = pinned.contains(b)
-                    if aPinned && bPinned {
-                        continue // both anchored; nothing to do
-                    } else if aPinned {
-                        pb.x += nx * overlap * 2
-                        pb.y += ny * overlap * 2
-                        out[b] = pb
-                    } else if bPinned {
-                        pa.x -= nx * overlap * 2
-                        pa.y -= ny * overlap * 2
-                        out[a] = pa
-                    } else {
-                        pa.x -= nx * overlap
-                        pa.y -= ny * overlap
-                        pb.x += nx * overlap
-                        pb.y += ny * overlap
-                        out[a] = pa
-                        out[b] = pb
+                }
+                let neighbors = [
+                    GridCell(gx: cell.gx + 1, gy: cell.gy),
+                    GridCell(gx: cell.gx - 1, gy: cell.gy + 1),
+                    GridCell(gx: cell.gx,     gy: cell.gy + 1),
+                    GridCell(gx: cell.gx + 1, gy: cell.gy + 1),
+                ]
+                for nb in neighbors {
+                    guard let nbIndices = buckets[nb] else { continue }
+                    for i in indices {
+                        for j in nbIndices {
+                            if resolvePair(i: i, j: j,
+                                           pts: &pts, isPinned: isPinned,
+                                           minDistance: minDistance,
+                                           minDistSq: minDistSq) {
+                                moved = true
+                            }
+                        }
                     }
-                    moved = true
                 }
             }
             if !moved { break }
         }
+
+        var out: [String: CGPoint] = [:]
+        out.reserveCapacity(n)
+        for i in 0..<n {
+            out[ids[i]] = pts[i]
+        }
         return out
+    }
+
+    @inline(__always)
+    private static func resolvePair(i: Int,
+                                    j: Int,
+                                    pts: inout ContiguousArray<CGPoint>,
+                                    isPinned: ContiguousArray<Bool>,
+                                    minDistance: CGFloat,
+                                    minDistSq: CGFloat) -> Bool {
+        let pa = pts[i]
+        let pb = pts[j]
+        let dx = pb.x - pa.x
+        let dy = pb.y - pa.y
+        let distSq = dx * dx + dy * dy
+        if distSq >= minDistSq { return false }
+        if distSq < 1e-9 {
+            // Co-located: nudge along a deterministic angle so subsequent
+            // iterations separate cleanly without collapsing onto one axis.
+            let angle = CGFloat((i &+ j) % 16) * (.pi / 8.0)
+            let nudgeX = cos(angle) * 0.5
+            let nudgeY = sin(angle) * 0.5
+            if !isPinned[j] {
+                pts[j].x += nudgeX
+                pts[j].y += nudgeY
+                return true
+            } else if !isPinned[i] {
+                pts[i].x -= nudgeX
+                pts[i].y -= nudgeY
+                return true
+            }
+            return false
+        }
+        let dist = sqrt(distSq)
+        let overlap = (minDistance - dist) * 0.5
+        let nx = dx / dist
+        let ny = dy / dist
+        let aPinned = isPinned[i]
+        let bPinned = isPinned[j]
+        if aPinned && bPinned {
+            return false
+        } else if aPinned {
+            pts[j].x += nx * overlap * 2
+            pts[j].y += ny * overlap * 2
+        } else if bPinned {
+            pts[i].x -= nx * overlap * 2
+            pts[i].y -= ny * overlap * 2
+        } else {
+            pts[i].x -= nx * overlap
+            pts[i].y -= ny * overlap
+            pts[j].x += nx * overlap
+            pts[j].y += ny * overlap
+        }
+        return true
     }
 
     // MARK: - Helpers

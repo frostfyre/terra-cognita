@@ -214,7 +214,9 @@ extension NodeInspectorView {
             Spacer()
         }
         .padding(.bottom, 12)
+        #if os(macOS)
         .frame(minWidth: 360, idealWidth: 400, minHeight: 360, idealHeight: 420)
+        #endif
     }
 
     /// Union of every relationship type already present in the
