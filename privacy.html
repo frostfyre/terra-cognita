@@ -239,7 +239,7 @@
     </nav>
 
     <h1>Privacy Policy</h1>
-    <p class="effective">Last updated: 2026-06-08 · Effective when you install Terra Cognita and use the app</p>
+    <p class="effective">Last updated: 2026-12-12 · Effective when you install Terra Cognita and use the app</p>
 
     <div class="lede">
       <p>
@@ -267,15 +267,16 @@
     <p>The app's AI features — text generation, summarization, link suggestion, era inference, and similar — run <strong>entirely on your device</strong> through Apple's Foundation Models framework. Your prompts, the model's responses, and any intermediate state stay on your device. We do not see them, and Apple's Foundation Models terms govern that on-device processing.</p>
 
     <h2>4 · Speech-to-Text (On-Device)</h2>
-    <p>When you use dictation in the app, transcription uses Apple's <code>SFSpeechRecognizer</code> with <code>requiresOnDeviceRecognition = true</code>. <strong>Audio does not leave your device.</strong> The app requests microphone access only when you initiate dictation.</p>
+    <p>When you use dictation in the app, transcription runs strictly on-device using Apple's <code>SpeechAnalyzer</code> / <code>SpeechTranscriber</code> (on macOS 26 / iOS 26+) or <code>SFSpeechRecognizer</code> with <code>requiresOnDeviceRecognition = true</code>. <strong>Audio does not leave your device.</strong> The app requests microphone access only when you initiate dictation.</p>
 
     <h2>5 · Network Requests</h2>
     <p>The app is <strong>offline-first</strong>. The only outbound network requests are ones you explicitly invoke:</p>
     <ul>
       <li><strong>Wikipedia enrichment</strong> — when you paste a Wikipedia URL or use the Capture flow with a Wikipedia URL, your device fetches the corresponding article from Wikipedia's public API.</li>
       <li><strong>Generic web fetches</strong> — when you paste a non-Wikipedia URL, your device fetches the page's HTML so it can be summarized on-device.</li>
+      <li><strong>Apple Music (opt-in)</strong> — if you choose to bind or play a per-atlas soundtrack, Apple's MusicKit framework connects directly from your device to Apple Music for catalog lookup and playback.</li>
     </ul>
-    <p>These requests go <strong>directly from your device</strong> to the relevant third-party server. We don't proxy, log, or see them. They are subject to those servers' own terms and privacy policies (e.g., Wikipedia's Privacy Policy).</p>
+    <p>These requests go <strong>directly from your device</strong> to the relevant third-party server. We don't proxy, log, or see them. They are subject to those servers' own terms and privacy policies (e.g., Wikipedia's Privacy Policy or Apple's Privacy Policy).</p>
     <p>The app contains <strong>no analytics SDKs, no crash reporters that phone home, and no telemetry of any kind.</strong></p>
 
     <h2>6 · Permissions We Request</h2>
@@ -298,6 +299,11 @@
           <td>Speech recognition</td>
           <td>For on-device transcription</td>
           <td>Same as microphone</td>
+        </tr>
+        <tr>
+          <td>Apple Music / Media Library</td>
+          <td>To search for and play optional per-atlas soundtracks</td>
+          <td>Only if you opt in to music binding or accept a soundtrack suggestion</td>
         </tr>
       </tbody>
     </table>

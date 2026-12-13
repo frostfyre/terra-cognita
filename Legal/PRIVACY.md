@@ -1,6 +1,6 @@
 # Terra Cognita — Privacy Policy
 
-**Last updated:** 2026-06-08
+**Last updated:** 2026-12-12
 **Effective:** when you install Terra Cognita and use the app
 
 This policy describes how **Terra Cognita** (the "app"), published by **Frostfyre Studios** ("we", "us"), handles your information. We've designed the app so that we collect nothing — this policy spells out what that means in practice and what data flows do exist.
@@ -31,7 +31,7 @@ The app's AI features — text generation, summarization, link suggestion, era i
 
 ## 4. Speech-to-Text (On-Device)
 
-When you use dictation in the app, transcription uses Apple's `SFSpeechRecognizer` with `requiresOnDeviceRecognition = true`. **Audio does not leave your device.** The app requests microphone access only when you initiate dictation.
+When you use dictation in the app, transcription runs strictly on-device using Apple's `SpeechAnalyzer` / `SpeechTranscriber` (on macOS 26 / iOS 26+) or `SFSpeechRecognizer` with `requiresOnDeviceRecognition = true`. **Audio does not leave your device.** The app requests microphone access only when you initiate dictation.
 
 ## 5. Network Requests
 
@@ -39,8 +39,9 @@ The app is **offline-first**. The only outbound network requests are ones you ex
 
 - **Wikipedia enrichment** — when you paste a Wikipedia URL or use the Capture flow with a Wikipedia URL, your device fetches the corresponding article from Wikipedia's public API.
 - **Generic web fetches** — when you paste a non-Wikipedia URL, your device fetches the page's HTML so it can be summarized on-device.
+- **Apple Music (opt-in)** — if you choose to bind or play a per-atlas soundtrack, Apple's MusicKit framework connects directly from your device to Apple Music for catalog lookup and playback.
 
-These requests go **directly from your device** to the relevant third-party server. We don't proxy, log, or see them. They are subject to those servers' own terms and privacy policies (e.g., Wikipedia's Privacy Policy).
+These requests go **directly from your device** to the relevant third-party server. We don't proxy, log, or see them. They are subject to those servers' own terms and privacy policies (e.g., Wikipedia's Privacy Policy or Apple's Privacy Policy).
 
 The app contains **no analytics SDKs, no crash reporters that phone home, and no telemetry of any kind.**
 
@@ -51,6 +52,7 @@ The app contains **no analytics SDKs, no crash reporters that phone home, and no
 | Folder access (user-selected) | To read and write the atlas folder you pick | When you pick a folder |
 | Microphone | For on-device dictation in note input | When you first tap a dictation control |
 | Speech recognition | For on-device transcription | Same as microphone |
+| Apple Music / Media Library | To search for and play optional per-atlas soundtracks | Only if you opt in to music binding or accept a soundtrack suggestion |
 
 You can revoke any of these in your device's Settings at any time. The app degrades gracefully — features that need a revoked permission stop working, but the app does not crash or surface aggressive re-prompts.
 
