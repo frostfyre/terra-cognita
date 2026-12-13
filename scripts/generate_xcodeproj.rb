@@ -134,6 +134,12 @@ mac_target.build_configurations.each do |config|
   # The iOS record must have Universal Purchase enabled; the macOS
   # record is created separately under the same bundle id.
   s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.frostfyre.terracognitaatlas'
+  # The generated Info.plist derives CFBundleName from PRODUCT_NAME, and
+  # CFBundleName is what the macOS menu bar's app menu displays. Without
+  # this override the menu read "TerraCognita-macOS" (the target name),
+  # which App Review flagged. The target/scheme keeps its -macOS suffix;
+  # the product users see is "Terra Cognita".
+  s['PRODUCT_NAME'] = 'Terra Cognita'
   s['INFOPLIST_KEY_LSApplicationCategoryType'] = 'public.app-category.productivity'
   s['ENABLE_HARDENED_RUNTIME'] = 'YES'
   # App Sandbox + microphone + user-selected-file access. Required for

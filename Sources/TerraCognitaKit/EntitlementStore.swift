@@ -1,6 +1,13 @@
 import Foundation
 import StoreKit
 
+public extension Notification.Name {
+    /// Ask the frontmost `GraphView` to present the Pro paywall. Posted
+    /// by app-level chrome that can't reach the view's sheet state —
+    /// currently the macOS "Terra Cognita Pro…" app-menu item.
+    static let terraCognitaShowPaywall = Notification.Name("TerraCognitaShowPaywall")
+}
+
 /// Owns the app's single "Pro" entitlement — the gate for the Metal
 /// ("bolt") renderer. Pro is unlocked exclusively by a verified
 /// StoreKit 2 purchase (the $4.99 non-consumable; App Store promo /

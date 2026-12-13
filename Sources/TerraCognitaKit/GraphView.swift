@@ -917,6 +917,9 @@ private struct EntitlementWiring: ViewModifier {
             .sheet(isPresented: paywallPresented) {
                 PaywallSheet(entitlements: entitlements, isPresented: paywallPresented)
             }
+            .onReceive(NotificationCenter.default.publisher(for: .terraCognitaShowPaywall)) { _ in
+                activeSheet = .paywall
+            }
             .onChange(of: entitlements.isPro) { _, nowPro in
                 // The moment Pro lands (purchase / restore), turn the
                 // renderer on and close the paywall.

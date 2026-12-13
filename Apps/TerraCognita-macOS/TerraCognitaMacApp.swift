@@ -6,13 +6,27 @@ import TerraCognitaKit
 struct TerraCognitaMacApp: App {
     init() {
         NSApplication.shared.setActivationPolicy(.regular)
-        NSApplication.shared.mainMenu?.item(at: 0)?.title = "Terra Cognita"
+        // The app menu's title comes from CFBundleName, which the build
+        // derives from PRODUCT_NAME ("Terra Cognita") — no runtime
+        // renaming needed (and none would work from init(): the main
+        // menu doesn't exist yet at this point).
     }
 
     var body: some Scene {
         WindowGroup("Terra Cognita") {
             GraphView()
                 .onAppear(perform: enterFullScreenOnFirstLaunch)
+        }
+        .commands {
+            // Discoverable entry point for the one In-App Purchase —
+            // App Review 2.1(b) couldn't locate the paywall behind the
+            // toolbar's PRO badge alone. Lands right under "About".
+            CommandGroup(after: .appInfo) {
+                Button("Terra Cognita Pro…") {
+                    NotificationCenter.default.post(name: .terraCognitaShowPaywall,
+                                                    object: nil)
+                }
+            }
         }
     }
 

@@ -30,7 +30,7 @@
 
 set -euo pipefail
 
-ASC_KEY_ID="JVHQ9YC2VR"
+ASC_KEY_ID="GDG98FJ4X4"
 ASC_ISSUER_ID="69a6de8d-152f-47e3-e053-5b8c7c11a4d1"
 
 PLATFORM="${1:-}"
