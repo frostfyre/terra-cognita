@@ -1,12 +1,12 @@
 # Terra Cognita
 
-A native Apple-platform workbench (macOS, iPad, iPhone) that treats a
+A native Apple-platform workbench (macOS, iPad, iPhone, iPhone Duo, Apple Vision Pro) that treats a
 heritage graph — a markdown atlas of people, events, institutions,
 works, and concepts — as the primary work surface. Navigable,
 queryable, AI-augmented, and meant to feel like *moving through a
 place* rather than reading a document.
 
-**Terra Cognita 1.1 — Free for everyone, zero in-app purchases, on iOS, iPadOS, and macOS.**
+**Terra Cognita 1.1 — Free for everyone, zero in-app purchases, on iOS, iPadOS, macOS, and visionOS.**
 App Store: [Terra Cognita Atlas](https://apps.apple.com/app/id6775310562) · Product site: [terra-cognita.app](https://terra-cognita.app/).
 
 See [`DESIGN.md`](DESIGN.md) for the unified design document
@@ -35,7 +35,8 @@ iOS 27.1+.
 
 - **TerraCognita-macOS** — macOS 14+ `.app`, hardened runtime + app-sandbox
   entitlement (mic + user-selected files + app-scope bookmarks)
-- **TerraCognita-iOS** — iPhone + iPad universal, iOS 17+
+- **TerraCognita-iOS** — iPhone, iPhone Duo (foldable), and iPad universal, iOS 17+
+- **TerraCognita-visionOS** — Dedicated Apple Vision Pro spatial target, visionOS 2.0+
 - **TerraCognita** — SwiftPM exec for the fastest dev loop on macOS (`swift run TerraCognita`)
 
 ### What's shipped

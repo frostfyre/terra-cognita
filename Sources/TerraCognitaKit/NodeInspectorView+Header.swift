@@ -130,7 +130,7 @@ extension NodeInspectorView {
                 }
             }
             .navigationTitle("Merge \"\(losingNode.label)\" into…")
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {

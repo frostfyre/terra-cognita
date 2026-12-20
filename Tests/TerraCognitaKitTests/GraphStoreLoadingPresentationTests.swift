@@ -55,9 +55,12 @@ struct GraphStoreLoadingPresentationTests {
         #expect(store.loadingCaption != nil,
                 "fade should not have started 80 ms in — floor is 250 ms")
 
-        // Wait the rest of the floor plus a small buffer for the
-        // deferred task to schedule and the @Published write to land.
-        try await Task.sleep(for: .milliseconds(260))
+        // Wait the rest of the floor plus a brief MainActor scheduling window
+        // (cold simulator boots run 100+ tests concurrently on @MainActor).
+        try await Task.sleep(for: .milliseconds(250))
+        for _ in 0..<20 where store.loadingCaption != nil {
+            try await Task.sleep(for: .milliseconds(50))
+        }
         #expect(store.loadingCaption == nil,
                 "caption should be cleared after the floor elapses")
 

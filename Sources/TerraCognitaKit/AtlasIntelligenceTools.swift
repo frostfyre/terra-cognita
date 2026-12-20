@@ -9,7 +9,7 @@ import FoundationModels
 /// even a 15,000-node atlas, inspect neighbor links, and read related
 /// note bodies on demand — without stuffing the entire graph into the
 /// context window and without ever leaving the device.
-@available(macOS 26, iOS 26, *)
+@available(macOS 26, iOS 26, visionOS 26, *)
 enum AtlasIntelligenceTools {
 
     /// Build the default read-only tool set for an atlas snapshot.

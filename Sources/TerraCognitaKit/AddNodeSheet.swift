@@ -63,7 +63,7 @@ struct AddNodeSheet: View {
                 }
             }
             .navigationTitle("Add Node")
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar { toolbarContent }
@@ -240,7 +240,7 @@ struct AddNodeSheet: View {
                 // both edges. .menu collapses to a single button on
                 // iOS while keeping the segmented affordance on the
                 // roomier macOS/iPad surfaces.
-                #if os(iOS)
+                #if os(iOS) || os(visionOS)
                 .pickerStyle(.menu)
                 #else
                 .pickerStyle(.segmented)

@@ -5,7 +5,8 @@ let package = Package(
     name: "TerraCognita",
     platforms: [
         .macOS(.v14),
-        .iOS(.v17)
+        .iOS(.v17),
+        .visionOS(.v2)
     ],
     products: [
         // Library — cross-platform. Contains every view + model. Both

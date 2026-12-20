@@ -19,7 +19,7 @@ struct MarkdownView: View {
         let markdownURL = atlasURL.appendingPathComponent(file)
 
         do {
-            self.markdownContent = try String(contentsOf: markdownURL)
+            self.markdownContent = try String(contentsOf: markdownURL, encoding: .utf8)
         } catch {
             print("Error loading markdown for file \(file): \(error)")
             self.markdownContent = "Could not load content for \(file)"

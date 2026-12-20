@@ -140,8 +140,9 @@ public struct GraphView: View {
     /// lens is active. Recomputed when the graph mutates or the
     /// lens switches; cleared otherwise.
     @State var bridgeNodeIDs: Set<String> = []
-    #if os(iOS)
+    #if os(iOS) || os(visionOS)
     @Environment(\.horizontalSizeClass) var hSizeClass
+    @Environment(\.verticalSizeClass) var vSizeClass
     #endif
 
     /// Whether the info panel (inspector / sheet) is visible. Decoupled
@@ -276,6 +277,11 @@ public struct GraphView: View {
             secondary: { inspectorContent }
         )
         .modifier(DuoHingeObserver(posture: $duoPosture))
+        .onChange(of: duoPosture) { _, _ in
+            // Dismiss screen-space radial anchors across fold/unfold posture changes.
+            radialTarget = nil
+            globalRadial = nil
+        }
         .onAppear { store.loadDefaultAtlas() }
         .onChange(of: store.graph.nodes.count) { _, _ in
             // Recompute duplicate clusters whenever the graph changes
@@ -568,7 +574,7 @@ public struct GraphView: View {
 
     var useSheetForInspector: Bool {
         #if os(iOS)
-        return hSizeClass == .compact
+        return hSizeClass == .compact || vSizeClass == .compact
         #else
         return false
         #endif
@@ -942,7 +948,7 @@ private struct DuplicateReviewSheet: View {
                 .padding()
             }
             .navigationTitle("Duplicate clusters")
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {

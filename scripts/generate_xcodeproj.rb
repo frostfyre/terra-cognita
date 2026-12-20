@@ -3,13 +3,15 @@
 
 # Generates TerraCognita.xcodeproj from scratch.
 #
-# The project has two app targets — TerraCognita-macOS and
-# TerraCognita-iOS — each depending on the TerraCognitaKit Swift
-# package product defined in Package.swift at the same directory.
+# The project has three app targets — TerraCognita-macOS,
+# TerraCognita-iOS (iPhone, iPhone Duo, iPad), and
+# TerraCognita-visionOS (Apple Vision Pro) — each depending on the
+# TerraCognitaKit Swift package product defined in Package.swift at
+# the same directory.
 #
 # Regenerate (e.g. after adding new build settings or files) with:
 #
-#     ruby scripts/generate_xcodeproj.rb
+#     /usr/bin/ruby scripts/generate_xcodeproj.rb
 #
 # Object UUIDs are made deterministic (see UUIDGenerator below), so
 # regenerating without structural changes is a no-op diff and a pure
@@ -191,12 +193,65 @@ ios_target.build_configurations.each do |config|
   s['ASSETCATALOG_COMPILER_APPICON_NAME'] = 'AppIcon'
 end
 
+# --- visionOS app target (Apple Vision Pro) ---
+vision_target = project.new_target(:application, 'TerraCognita-visionOS', :visionos, '2.0', nil, :swift)
+vision_group = project.new_group('TerraCognita-visionOS', 'Apps/TerraCognita-visionOS')
+vision_app_file = vision_group.new_reference('TerraCognitaVisionApp.swift')
+vision_target.source_build_phase.add_file_reference(vision_app_file)
+attach_assets(vision_target, vision_group, 'Assets.xcassets')
+add_terra_cognita_kit_dependency(vision_target, local_package)
+shared_build_settings(vision_target, 'XROS_DEPLOYMENT_TARGET', '2.0')
+vision_target.build_configurations.each do |config|
+  s = config.build_settings
+  # Same Universal Purchase bundle identifier across macOS, iOS, and visionOS.
+  s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.frostfyre.terracognitaatlas'
+  s['PRODUCT_NAME'] = 'Terra Cognita Atlas'
+  s['INFOPLIST_KEY_CFBundleDisplayName'] = 'Terra Cognita Atlas'
+  s['TARGETED_DEVICE_FAMILY'] = '7' # Apple Vision
+  s['INFOPLIST_FILE'] = 'Apps/TerraCognita-visionOS/Info.plist'
+  s['CODE_SIGN_IDENTITY[sdk=xros*]'] = 'Apple Development'
+  s['ASSETCATALOG_COMPILER_APPICON_NAME'] = 'AppIcon'
+end
+
+# --- Shared unit-test sources (Tests/TerraCognitaKitTests/*.swift) ---
+tests_group = project.new_group('TerraCognitaKitTests', 'Tests/TerraCognitaKitTests')
+test_source_files = Dir.glob(File.join(ROOT, 'Tests/TerraCognitaKitTests/*.swift'))
+                       .sort
+                       .map { |abs| tests_group.new_reference(File.basename(abs)) }
+
+def create_unit_test_target(project, name, platform, deployment_key, deployment_value, test_refs, local_package)
+  t = project.new_target(:unit_test_bundle, name, platform, deployment_value, nil, :swift)
+  test_refs.each { |ref| t.source_build_phase.add_file_reference(ref) }
+  add_terra_cognita_kit_dependency(t, local_package)
+  t.build_configurations.each do |config|
+    s = config.build_settings
+    s[deployment_key] = deployment_value
+    s['SWIFT_VERSION'] = '6.0'
+    s['GENERATE_INFOPLIST_FILE'] = 'YES'
+    s['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.frostfyre.terracognitaatlas.tests'
+    s['CODE_SIGN_STYLE'] = 'Automatic'
+    s['DEVELOPMENT_TEAM'] = TEAM_ID if TEAM_ID
+    if platform == :osx
+      s['CODE_SIGN_IDENTITY'] = ENV['MAC_SIGN'] == '1' ? 'Apple Development' : '-'
+    elsif platform == :ios
+      s['TARGETED_DEVICE_FAMILY'] = '1,2'
+    elsif platform == :visionos
+      s['TARGETED_DEVICE_FAMILY'] = '7'
+    end
+  end
+  t
+end
+
+mac_tests_target    = create_unit_test_target(project, 'TerraCognita-macOSTests',    :osx,      'MACOSX_DEPLOYMENT_TARGET',   '14.0', test_source_files, local_package)
+ios_tests_target    = create_unit_test_target(project, 'TerraCognita-iOSTests',      :ios,      'IPHONEOS_DEPLOYMENT_TARGET', '17.0', test_source_files, local_package)
+vision_tests_target = create_unit_test_target(project, 'TerraCognita-visionOSTests', :visionos, 'XROS_DEPLOYMENT_TARGET',     '2.0',  test_source_files, local_package)
+
 # --- Rewrite system framework references to use $(SDKROOT) ---
 # The xcodeproj gem hardcodes specific SDK versions into framework
-# paths (e.g. MacOSX15.0.sdk/..., iPhoneOS18.0.sdk/...). On a
-# machine running a different Xcode (and therefore a different
+# paths (e.g. MacOSX15.0.sdk/..., iPhoneOS18.0.sdk/..., XROS2.0.sdk/...).
+# On a machine running a different Xcode (and therefore a different
 # installed SDK) those paths don't resolve and the build fails
-# with "No such file or directory". Rewrite both system framework
+# with "No such file or directory". Rewrite system framework
 # refs to use the SDKROOT source tree so they resolve against
 # whatever SDK is current at build time.
 project.files.each do |file|
@@ -205,9 +260,12 @@ project.files.each do |file|
   if file.path =~ %r{Platforms/MacOSX\.platform/Developer/SDKs/MacOSX[\d.]+\.sdk/System/Library/Frameworks/Cocoa\.framework\z}
     file.path = 'System/Library/Frameworks/Cocoa.framework'
     file.source_tree = 'SDKROOT'
-  elsif file.path =~ %r{Platforms/iPhoneOS\.platform/Developer/SDKs/iPhoneOS[\d.]+\.sdk/System/Library/Frameworks/Foundation\.framework\z}
+  elsif file.path =~ %r{Platforms/(?:iPhoneOS|XROS)\.platform/Developer/SDKs/(?:iPhoneOS|XROS)[\d.]+\.sdk/System/Library/Frameworks/Foundation\.framework\z}
     file.path = 'System/Library/Frameworks/Foundation.framework'
     file.source_tree = 'SDKROOT'
+  elsif file.path =~ %r{Platforms/[^/]+\.platform/Developer/Library/Frameworks/XCTest\.framework\z}
+    file.path = 'Library/Frameworks/XCTest.framework'
+    file.source_tree = 'DEVELOPER_DIR'
   end
 end
 
@@ -222,13 +280,18 @@ end
 # up the stable target ids too.
 Xcodeproj::Project::UUIDGenerator.new([project]).generate!
 
-# --- Shared schemes so the two apps surface in Xcode's scheme picker ---
+# --- Shared schemes so the three apps surface in Xcode's scheme picker ---
 project.save
 
-[mac_target, ios_target].each do |target|
+[
+  [mac_target, mac_tests_target],
+  [ios_target, ios_tests_target],
+  [vision_target, vision_tests_target]
+].each do |target, test_target|
   scheme = Xcodeproj::XCScheme.new
   scheme.add_build_target(target)
   scheme.set_launch_target(target)
+  scheme.add_test_target(test_target)
   scheme.save_as(PROJECT_PATH, target.name, true)
 end
 

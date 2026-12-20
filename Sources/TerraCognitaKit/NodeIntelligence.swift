@@ -51,7 +51,7 @@ final class NodeIntelligence: ObservableObject {
     /// True only when the on-device Apple Intelligence model is ready.
     var isAvailable: Bool {
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             return SystemLanguageModel.default.isAvailable
         }
         #endif
@@ -60,7 +60,7 @@ final class NodeIntelligence: ObservableObject {
 
     var availabilityNote: String? {
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             switch SystemLanguageModel.default.availability {
             case .available:
                 return nil
@@ -93,7 +93,7 @@ final class NodeIntelligence: ObservableObject {
         boundConfig = config
         boundContextPrompt = Self.contextPrompt(for: node, graph: graph)
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *), isAvailable {
+        if #available(macOS 26, iOS 26, visionOS 26, *), isAvailable {
             let newSession = Self.makeConversationalSession(graph: graph, config: config)
             newSession.prewarm(promptPrefix: Prompt(boundContextPrompt))
             session = newSession
@@ -110,7 +110,7 @@ final class NodeIntelligence: ObservableObject {
     /// the user's first message responds with minimal latency.
     func prewarmGenesis(config: AtlasConfig = .default) {
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *), isAvailable, genesisSession == nil {
+        if #available(macOS 26, iOS 26, visionOS 26, *), isAvailable, genesisSession == nil {
             let s = LanguageModelSession(
                 model: Self.generalModel,
                 instructions: Self.genesisInstructions(for: config)
@@ -145,7 +145,7 @@ final class NodeIntelligence: ObservableObject {
             activity = .idle
         }
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             do {
                 var constellation = try await Self.extractConstellation(
                     text: trimmed,
@@ -184,7 +184,7 @@ final class NodeIntelligence: ObservableObject {
             activity = .idle
         }
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             let existing = genesisSession
             do {
                 var (result, usedSession) = try await Self.extendGenesis(
@@ -250,7 +250,7 @@ final class NodeIntelligence: ObservableObject {
             activity = .idle
         }
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             do {
                 var result = try await Self.extractDeepened(
                     node: node,
@@ -295,7 +295,7 @@ final class NodeIntelligence: ObservableObject {
                                 graph: Graph,
                                 config: AtlasConfig) async {
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             do {
                 let results: [NodeProposal] = try await Self.augmentProposals(
                     node: node,
@@ -401,7 +401,7 @@ final class NodeIntelligence: ObservableObject {
 
     private func performStreaming(prompt: String, originalUserPrompt: String) async {
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             guard let activeSession = session as? LanguageModelSession else {
                 activity = .failed("No active session.")
                 return
@@ -464,11 +464,11 @@ final class NodeIntelligence: ObservableObject {
     }
 
     #if canImport(FoundationModels)
-    @available(macOS 26, iOS 26, *)
+    @available(macOS 26, iOS 26, visionOS 26, *)
     private func stream(prompt: String,
                         on activeSession: LanguageModelSession,
                         onPartial: (String) -> Void) async throws {
-        if #available(macOS 27, iOS 27, *) {
+        if #available(macOS 27, iOS 27, visionOS 27, *) {
             let options = Self.makeContextOptions(
                 for: Self.generalModel,
                 includeSchema: nil,
@@ -542,7 +542,7 @@ final class NodeIntelligence: ObservableObject {
                                   graph: Graph,
                                   config: AtlasConfig) async {
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             do {
                 let results: [NodeProposal] = try await Self.proposals(
                     for: op,
@@ -655,7 +655,7 @@ final class NodeIntelligence: ObservableObject {
     /// and generated output.
     private static func dynamicBodyCharBudget() -> Int {
         #if canImport(FoundationModels)
-        if #available(macOS 27, iOS 27, *) {
+        if #available(macOS 27, iOS 27, visionOS 27, *) {
             let tokens = SystemLanguageModel.default.contextSize
             if tokens > 0 {
                 return max(3000, min(6000, Int(Double(tokens) * 0.22 * 3.5)))
@@ -684,7 +684,7 @@ final class NodeIntelligence: ObservableObject {
 // MARK: - FoundationModels structured generation & on-device engine
 
 #if canImport(FoundationModels)
-@available(macOS 26, iOS 26, *)
+@available(macOS 26, iOS 26, visionOS 26, *)
 extension NodeIntelligence {
 
     /// Primary on-device model configured with Apple's
@@ -712,7 +712,7 @@ extension NodeIntelligence {
     /// in `model.capabilities` (avoiding `unsupportedCapability` errors).
     enum ReasoningDepth { case light, moderate }
 
-    @available(macOS 27, iOS 27, *)
+    @available(macOS 27, iOS 27, visionOS 27, *)
     static func makeContextOptions(
         for model: SystemLanguageModel,
         includeSchema: Bool?,
@@ -735,7 +735,7 @@ extension NodeIntelligence {
         temperature: Double = 0.2
     ) async throws -> T {
         let genOptions = GenerationOptions(temperature: temperature)
-        if #available(macOS 27, iOS 27, *) {
+        if #available(macOS 27, iOS 27, visionOS 27, *) {
             let options = makeContextOptions(for: model,
                                              includeSchema: true,
                                              reasoning: reasoning)
@@ -758,7 +758,7 @@ extension NodeIntelligence {
 
     /// Unified error check for context-window overflow across OS 26 and OS 27+.
     fileprivate static func isContextWindowExceeded(_ error: Error) -> Bool {
-        if #available(macOS 27, iOS 27, *) {
+        if #available(macOS 27, iOS 27, visionOS 27, *) {
             if case LanguageModelError.contextSizeExceeded = error {
                 return true
             }
@@ -772,7 +772,7 @@ extension NodeIntelligence {
 
     /// Friendly error message mapper using modern `LanguageModelError` on OS 27+.
     fileprivate static func userFacingError(_ error: Error, fallback: String) -> String {
-        if #available(macOS 27, iOS 27, *) {
+        if #available(macOS 27, iOS 27, visionOS 27, *) {
             if let lmError = error as? LanguageModelError {
                 switch lmError {
                 case .refusal, .guardrailViolation:

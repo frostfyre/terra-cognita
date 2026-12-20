@@ -37,6 +37,16 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "8887D002A2A6B7601B3835783954B657"
+               BuildableName = "TerraCognita-macOSTests.xctest"
+               BlueprintName = "TerraCognita-macOSTests"
+               ReferencedContainer = "container:TerraCognita.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

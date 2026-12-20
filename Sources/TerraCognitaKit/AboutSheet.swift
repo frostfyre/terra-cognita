@@ -21,7 +21,7 @@ struct AboutSheet: View {
             }
             .formStyle(.grouped)
             .navigationTitle("About")
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {

@@ -7,34 +7,147 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		013E1333F6F2022B244BFEC2BFC1447B /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D81A3A9CD7DC014B84764B06D26BD5CD /* Cocoa.framework */; };
+		013E1333F6F2022B244BFEC2BFC1447B /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 249B24A8F67E65EC8F522745B3FFA8C2 /* Cocoa.framework */; };
+		01B809B9C4AEC83B1867C503F681B2DB /* MultiDeviceReadinessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0A4A7B08061119E667DC414801FCB5 /* MultiDeviceReadinessTests.swift */; };
+		052A80E30FF3FD06C008A1BF298AA794 /* FolderImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 984248E0509E4A6330C12BC32932E9D1 /* FolderImportTests.swift */; };
+		09D4B3B7381DCAA32A1C0716F554F799 /* GraphStoreLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 588BB98282BF0B419ABFE065823D2CA9 /* GraphStoreLifecycleTests.swift */; };
+		0DCF5D1572D839012D325C9A6EEC8ACA /* AtlasEditorRewriteEdgeLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB002BC41EBF8BEC4A60341F29B8D51A /* AtlasEditorRewriteEdgeLineTests.swift */; };
+		0EEC80DF5F5CC2504B49F3AC197F6A2C /* TerraCognitaVisionApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F388F5470F4ED30B1A39368BC05C34E /* TerraCognitaVisionApp.swift */; };
 		15D22E5DFE617504B738EADF7AE069CC /* TerraCognitaMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA10FC5493133ADBC9548A46447FCC36 /* TerraCognitaMacApp.swift */; };
+		1C7CAD916194666BC88CD5E9F451A724 /* GraphStoreLoadingPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12A9452CC86CC8C4E7541A4C1A8519B2 /* GraphStoreLoadingPresentationTests.swift */; };
+		1D04779ADDC4F6AD78990196502651F4 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 249B24A8F67E65EC8F522745B3FFA8C2 /* Cocoa.framework */; };
+		1E8F0BEEF38751DD0F0D8B84B444E282 /* RenderingAndDuoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12CCB23A1E9A11931BA9DAED7422E1C9 /* RenderingAndDuoTests.swift */; };
 		21E3F772D68EE4EDEBADB17E2E134B8C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5697D5DE704E5C6D3FCA99B1A8946FFF /* Assets.xcassets */; };
-		35DBD0F9E55CCA6A5DCB9D8661C48D1A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3ADBE018F82D6929FBA216353F5AACB4 /* Foundation.framework */; };
+		2419F444395578DE94CC17A308326589 /* AppleIntelligenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4700071A31025DAF2F1B3311A1F4A06 /* AppleIntelligenceTests.swift */; };
+		251758A4C38C84124C4ADE81CEAF2501 /* AtlasEditorIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D360F1C196AEAF8F0989E562B45828C0 /* AtlasEditorIntegrationTests.swift */; };
+		2AF11CABD0F5A43615A015F8CCD2AF4B /* LayoutAndAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 319535CF426A732BBD5E73524E577545 /* LayoutAndAnalysisTests.swift */; };
+		30BFD78BBB84046A74B5EF18CF061134 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 44C8F5B002E5BA44F8B3A1819151F134 /* Assets.xcassets */; };
+		329BED31E81716D76BA541EBC76DC64B /* TerraCognitaKit in Frameworks */ = {isa = PBXBuildFile; productRef = F7368339DE4921BAD98F389F81A96D81 /* TerraCognitaKit */; };
+		351533EE11308C692B872FE886C042E0 /* TerraCognitaKit in Frameworks */ = {isa = PBXBuildFile; productRef = D46E30D0741DC3659E9B5DB4497669FB /* TerraCognitaKit */; };
+		35DBD0F9E55CCA6A5DCB9D8661C48D1A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10C8CFC5DBC312FE7451D4D5A8DC400 /* Foundation.framework */; };
+		36B0A5DCE848F76A05444C67E796C460 /* AtlasConfigReconcileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF92EE66DE821C3956FA52F8B4FA2FF /* AtlasConfigReconcileTests.swift */; };
+		47D0EDCC5CE22B2AE8D0CDFB12851848 /* AtlasEditorIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D360F1C196AEAF8F0989E562B45828C0 /* AtlasEditorIntegrationTests.swift */; };
+		49A896FC192B22565A9A2534731C9324 /* GraphStoreLoadingPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12A9452CC86CC8C4E7541A4C1A8519B2 /* GraphStoreLoadingPresentationTests.swift */; };
+		4F5520670F69F848003800801B89A895 /* AtlasEditorFrontMatterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8107A0849376DB2FD2A146110C48E2E /* AtlasEditorFrontMatterTests.swift */; };
+		502D82470448FA58DB1A129AB1DEA300 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E7294DA210CEFCE8BB81D260A32FBD38 /* Foundation.framework */; };
+		5722B027C4D159CF1E2D17150872E81F /* AtlasEditorParseEdgeLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B42C7FFD6F1718528D375D7A6CA1471 /* AtlasEditorParseEdgeLineTests.swift */; };
+		5F688C8CC5E9DB0A674DC7EB53946265 /* ChimeScaleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154957A16E52D9214384A3E133007192 /* ChimeScaleTests.swift */; };
+		61537B97B0276B14D2E6503DA027247C /* RenderingAndDuoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12CCB23A1E9A11931BA9DAED7422E1C9 /* RenderingAndDuoTests.swift */; };
+		627B70C56326A2033FC7A721AFA4BB17 /* GraphStoreLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 588BB98282BF0B419ABFE065823D2CA9 /* GraphStoreLifecycleTests.swift */; };
+		6285232884003A545297DC7F65FBD3FF /* TerraCognitaKit in Frameworks */ = {isa = PBXBuildFile; productRef = B62746F380A93500B575792C6F47B134 /* TerraCognitaKit */; };
+		68FFD5B356A1F04D5A81A0E872C67995 /* GEXFAndRecipeImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1626517F64949522664FE8064665EE14 /* GEXFAndRecipeImportTests.swift */; };
+		6AAB6D2F462CE05CB65408C4AFA08217 /* AppleIntelligenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4700071A31025DAF2F1B3311A1F4A06 /* AppleIntelligenceTests.swift */; };
+		6EEF67A8E0BFF5CCDA6E3CDF1321C503 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10C8CFC5DBC312FE7451D4D5A8DC400 /* Foundation.framework */; };
+		7448B04AB30BD1913E1B67D461D5CB42 /* MarkdownNoteParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7AFB60AD238F9ECBBED1F090FFB4356 /* MarkdownNoteParserTests.swift */; };
 		74F6B0FD22841D4F3BFD0A1C82C20657 /* TerraCognitaKit in Frameworks */ = {isa = PBXBuildFile; productRef = ACD9425CB95E9DEAD15E6A61AE1E8B76 /* TerraCognitaKit */; };
+		76B9B75F6D0A9CAB6D2B59EBF7F609A6 /* LayoutAndAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 319535CF426A732BBD5E73524E577545 /* LayoutAndAnalysisTests.swift */; };
+		7939B05966183FA58367B0A17A83F714 /* GEXFAndRecipeImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1626517F64949522664FE8064665EE14 /* GEXFAndRecipeImportTests.swift */; };
 		7B60364D8309B71CB685B72556D42612 /* TerraCognitaIOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BD0CDD1383C7E1A559B69E773518346 /* TerraCognitaIOSApp.swift */; };
+		7C2C80B0DBDBB777FEA1C1FD69515B56 /* FolderImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 984248E0509E4A6330C12BC32932E9D1 /* FolderImportTests.swift */; };
+		815159704F549161372B849760612887 /* GEXFAndRecipeImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1626517F64949522664FE8064665EE14 /* GEXFAndRecipeImportTests.swift */; };
+		81D81E4DB47721295AF7057A9BF0AB03 /* AtlasEditorParseEdgeLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B42C7FFD6F1718528D375D7A6CA1471 /* AtlasEditorParseEdgeLineTests.swift */; };
+		83EA4B613835586821003E66C9C0E26C /* AtlasEditorRewriteEdgeLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB002BC41EBF8BEC4A60341F29B8D51A /* AtlasEditorRewriteEdgeLineTests.swift */; };
+		84AFB3ED6859362466818423E31ADC43 /* ChimeScaleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154957A16E52D9214384A3E133007192 /* ChimeScaleTests.swift */; };
+		8DF12E3ECE5B33D296486D63EA14C6CB /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E7294DA210CEFCE8BB81D260A32FBD38 /* Foundation.framework */; };
+		8E8CDEDD9D4FE692CC52ACB26D09BC99 /* MultiDeviceReadinessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0A4A7B08061119E667DC414801FCB5 /* MultiDeviceReadinessTests.swift */; };
+		9ED5C039D56EBE70C27D50191957BE86 /* AtlasEditorRewriteEdgeLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB002BC41EBF8BEC4A60341F29B8D51A /* AtlasEditorRewriteEdgeLineTests.swift */; };
+		A04EE3BB8CA1E804635CAE97A34534C5 /* AtlasConfigReconcileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF92EE66DE821C3956FA52F8B4FA2FF /* AtlasConfigReconcileTests.swift */; };
+		A2CC2A746280C371C0EDEE618824F703 /* GraphStoreLoadingPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12A9452CC86CC8C4E7541A4C1A8519B2 /* GraphStoreLoadingPresentationTests.swift */; };
 		A790DC3109E6788676DA69224860E07C /* TerraCognitaKit in Frameworks */ = {isa = PBXBuildFile; productRef = 44E542C41C952DBF883396F50FEC886C /* TerraCognitaKit */; };
+		AF073051AA8E52D11C9BFEFDD6F829B2 /* TerraCognitaKit in Frameworks */ = {isa = PBXBuildFile; productRef = A94F5983573E0E7181046F45032CE38A /* TerraCognitaKit */; };
 		B050828F5F808492A96270162E81596A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 023E627D05F6313A64745D9F7E31DCC1 /* Assets.xcassets */; };
+		B12E1660617D666F6765D339E2AF45DD /* AtlasEditorFrontMatterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8107A0849376DB2FD2A146110C48E2E /* AtlasEditorFrontMatterTests.swift */; };
+		C1B73FEBFF0D8B16123C4E294FB5E478 /* FolderImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 984248E0509E4A6330C12BC32932E9D1 /* FolderImportTests.swift */; };
+		C2B6C53865A6DA08C99E9CAD1011E508 /* RenderingAndDuoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12CCB23A1E9A11931BA9DAED7422E1C9 /* RenderingAndDuoTests.swift */; };
+		C38BFE82A296FD02D95C14D723960C58 /* AppleIntelligenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4700071A31025DAF2F1B3311A1F4A06 /* AppleIntelligenceTests.swift */; };
+		C7175BE029C978460953C1F1CD436976 /* AtlasEditorIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D360F1C196AEAF8F0989E562B45828C0 /* AtlasEditorIntegrationTests.swift */; };
+		CCEBCE62DB636E8F6E4BE353CDE94901 /* AtlasConfigReconcileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF92EE66DE821C3956FA52F8B4FA2FF /* AtlasConfigReconcileTests.swift */; };
+		D940A75A1105A85E37BBAED3FAA1EDC8 /* MarkdownNoteParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7AFB60AD238F9ECBBED1F090FFB4356 /* MarkdownNoteParserTests.swift */; };
+		DF19463FA1419001F284E5A73F1571E2 /* GraphStoreLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 588BB98282BF0B419ABFE065823D2CA9 /* GraphStoreLifecycleTests.swift */; };
+		E1C7E1EA89C333939A8C4189239E2574 /* AtlasEditorFrontMatterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8107A0849376DB2FD2A146110C48E2E /* AtlasEditorFrontMatterTests.swift */; };
+		E454A039B0EEFA346BEDDEB5797619C3 /* ChimeScaleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154957A16E52D9214384A3E133007192 /* ChimeScaleTests.swift */; };
+		EC67B5883A70129B10F38F62B2601E52 /* AtlasEditorParseEdgeLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B42C7FFD6F1718528D375D7A6CA1471 /* AtlasEditorParseEdgeLineTests.swift */; };
+		EDC4B9F8C13E8CB2EFB81E548C0242FB /* MultiDeviceReadinessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0A4A7B08061119E667DC414801FCB5 /* MultiDeviceReadinessTests.swift */; };
+		F5DF49CED402BFA004D31CBE97393282 /* LayoutAndAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 319535CF426A732BBD5E73524E577545 /* LayoutAndAnalysisTests.swift */; };
+		FD5E98CE2EC4AC926291F29E3D76ABEE /* MarkdownNoteParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7AFB60AD238F9ECBBED1F090FFB4356 /* MarkdownNoteParserTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		023E627D05F6313A64745D9F7E31DCC1 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		3ADBE018F82D6929FBA216353F5AACB4 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
-		51C036E04896B9C6E9E6188308502E6A /* TerraCognita-macOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "TerraCognita-macOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		04EC7A31A78BFCF47D3F4637FB559C70 /* TerraCognita-visionOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "TerraCognita-visionOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		0B42C7FFD6F1718528D375D7A6CA1471 /* AtlasEditorParseEdgeLineTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AtlasEditorParseEdgeLineTests.swift; sourceTree = "<group>"; };
+		12A9452CC86CC8C4E7541A4C1A8519B2 /* GraphStoreLoadingPresentationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GraphStoreLoadingPresentationTests.swift; sourceTree = "<group>"; };
+		12CCB23A1E9A11931BA9DAED7422E1C9 /* RenderingAndDuoTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RenderingAndDuoTests.swift; sourceTree = "<group>"; };
+		154957A16E52D9214384A3E133007192 /* ChimeScaleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChimeScaleTests.swift; sourceTree = "<group>"; };
+		1626517F64949522664FE8064665EE14 /* GEXFAndRecipeImportTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GEXFAndRecipeImportTests.swift; sourceTree = "<group>"; };
+		249B24A8F67E65EC8F522745B3FFA8C2 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
+		319535CF426A732BBD5E73524E577545 /* LayoutAndAnalysisTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LayoutAndAnalysisTests.swift; sourceTree = "<group>"; };
+		44C8F5B002E5BA44F8B3A1819151F134 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		483E1B2E65FFAED9C498DBBDAE01AEC9 /* TerraCognita-iOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "TerraCognita-iOSTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5697D5DE704E5C6D3FCA99B1A8946FFF /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		588BB98282BF0B419ABFE065823D2CA9 /* GraphStoreLifecycleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GraphStoreLifecycleTests.swift; sourceTree = "<group>"; };
 		8BD0CDD1383C7E1A559B69E773518346 /* TerraCognitaIOSApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TerraCognitaIOSApp.swift; sourceTree = "<group>"; };
-		D81A3A9CD7DC014B84764B06D26BD5CD /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
+		984248E0509E4A6330C12BC32932E9D1 /* FolderImportTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FolderImportTests.swift; sourceTree = "<group>"; };
+		9F388F5470F4ED30B1A39368BC05C34E /* TerraCognitaVisionApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TerraCognitaVisionApp.swift; sourceTree = "<group>"; };
+		AF0A4A7B08061119E667DC414801FCB5 /* MultiDeviceReadinessTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MultiDeviceReadinessTests.swift; sourceTree = "<group>"; };
+		B10C8CFC5DBC312FE7451D4D5A8DC400 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		B3B6C28D6A6FD61FB09805AB482107C8 /* TerraCognita-iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "TerraCognita-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7AFB60AD238F9ECBBED1F090FFB4356 /* MarkdownNoteParserTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MarkdownNoteParserTests.swift; sourceTree = "<group>"; };
+		C0CB215CE4EC74915E44902A335795A3 /* TerraCognita-visionOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "TerraCognita-visionOSTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		C283D9972D7EF0C3A186ACF9E407AB48 /* TerraCognita-macOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "TerraCognita-macOSTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		C44F6B8AA4717005EBDF28CFF78EB14F /* TerraCognita-macOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "TerraCognita-macOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		CAF92EE66DE821C3956FA52F8B4FA2FF /* AtlasConfigReconcileTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AtlasConfigReconcileTests.swift; sourceTree = "<group>"; };
+		D360F1C196AEAF8F0989E562B45828C0 /* AtlasEditorIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AtlasEditorIntegrationTests.swift; sourceTree = "<group>"; };
 		DA10FC5493133ADBC9548A46447FCC36 /* TerraCognitaMacApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TerraCognitaMacApp.swift; sourceTree = "<group>"; };
-		F1A4F3885BABF2E788AF330865481082 /* TerraCognita-iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "TerraCognita-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E7294DA210CEFCE8BB81D260A32FBD38 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		E8107A0849376DB2FD2A146110C48E2E /* AtlasEditorFrontMatterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AtlasEditorFrontMatterTests.swift; sourceTree = "<group>"; };
+		F4700071A31025DAF2F1B3311A1F4A06 /* AppleIntelligenceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppleIntelligenceTests.swift; sourceTree = "<group>"; };
+		FB002BC41EBF8BEC4A60341F29B8D51A /* AtlasEditorRewriteEdgeLineTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AtlasEditorRewriteEdgeLineTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		09E9A30ED33A3B3F021CF0750894233D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8DF12E3ECE5B33D296486D63EA14C6CB /* Foundation.framework in Frameworks */,
+				AF073051AA8E52D11C9BFEFDD6F829B2 /* TerraCognitaKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B17EB17F78EE85445EFA194E1992FF40 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1D04779ADDC4F6AD78990196502651F4 /* Cocoa.framework in Frameworks */,
+				351533EE11308C692B872FE886C042E0 /* TerraCognitaKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C03B974A9AD10F0453405BC7FAB7A025 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				35DBD0F9E55CCA6A5DCB9D8661C48D1A /* Foundation.framework in Frameworks */,
 				A790DC3109E6788676DA69224860E07C /* TerraCognitaKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D599B94D1B3CE2DA14485BB0CCF181BE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6EEF67A8E0BFF5CCDA6E3CDF1321C503 /* Foundation.framework in Frameworks */,
+				329BED31E81716D76BA541EBC76DC64B /* TerraCognitaKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0D036BCE6D143914C1F90C564115452 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				502D82470448FA58DB1A129AB1DEA300 /* Foundation.framework in Frameworks */,
+				6285232884003A545297DC7F65FBD3FF /* TerraCognitaKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -50,21 +163,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		0EDAA9BBA928637F355A7B5E6629C4E3 /* OS X */ = {
-			isa = PBXGroup;
-			children = (
-				D81A3A9CD7DC014B84764B06D26BD5CD /* Cocoa.framework */,
-			);
-			name = "OS X";
-			sourceTree = "<group>";
-		};
 		2B51D1F3655D5593886207B120346143 = {
 			isa = PBXGroup;
 			children = (
-				5DFC89845F6E3D6CEFB6B469769D89F4 /* Products */,
-				983040C95DAB9A405757B09119A40F63 /* Frameworks */,
+				4F5698B6F6D99C86E7A42FADDF34E540 /* Products */,
+				DBBB1A887BDD3778F6F5DB3EED70CF1A /* Frameworks */,
 				FFC8FBDCCBF92127414209B56718B187 /* TerraCognita-macOS */,
 				4552EC27C7085383FC60D97AC9B47E79 /* TerraCognita-iOS */,
+				4E8924EA74ECBD2EF21EC92C3EBCA20D /* TerraCognita-visionOS */,
+				4CA7018175D2AF101CF0C4E150356BA0 /* TerraCognitaKitTests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -78,30 +185,84 @@
 			path = "Apps/TerraCognita-iOS";
 			sourceTree = "<group>";
 		};
-		5DFC89845F6E3D6CEFB6B469769D89F4 /* Products */ = {
+		4CA7018175D2AF101CF0C4E150356BA0 /* TerraCognitaKitTests */ = {
 			isa = PBXGroup;
 			children = (
-				51C036E04896B9C6E9E6188308502E6A /* TerraCognita-macOS.app */,
-				F1A4F3885BABF2E788AF330865481082 /* TerraCognita-iOS.app */,
+				F4700071A31025DAF2F1B3311A1F4A06 /* AppleIntelligenceTests.swift */,
+				CAF92EE66DE821C3956FA52F8B4FA2FF /* AtlasConfigReconcileTests.swift */,
+				E8107A0849376DB2FD2A146110C48E2E /* AtlasEditorFrontMatterTests.swift */,
+				D360F1C196AEAF8F0989E562B45828C0 /* AtlasEditorIntegrationTests.swift */,
+				0B42C7FFD6F1718528D375D7A6CA1471 /* AtlasEditorParseEdgeLineTests.swift */,
+				FB002BC41EBF8BEC4A60341F29B8D51A /* AtlasEditorRewriteEdgeLineTests.swift */,
+				154957A16E52D9214384A3E133007192 /* ChimeScaleTests.swift */,
+				984248E0509E4A6330C12BC32932E9D1 /* FolderImportTests.swift */,
+				1626517F64949522664FE8064665EE14 /* GEXFAndRecipeImportTests.swift */,
+				588BB98282BF0B419ABFE065823D2CA9 /* GraphStoreLifecycleTests.swift */,
+				12A9452CC86CC8C4E7541A4C1A8519B2 /* GraphStoreLoadingPresentationTests.swift */,
+				319535CF426A732BBD5E73524E577545 /* LayoutAndAnalysisTests.swift */,
+				B7AFB60AD238F9ECBBED1F090FFB4356 /* MarkdownNoteParserTests.swift */,
+				AF0A4A7B08061119E667DC414801FCB5 /* MultiDeviceReadinessTests.swift */,
+				12CCB23A1E9A11931BA9DAED7422E1C9 /* RenderingAndDuoTests.swift */,
+			);
+			name = TerraCognitaKitTests;
+			path = Tests/TerraCognitaKitTests;
+			sourceTree = "<group>";
+		};
+		4E8924EA74ECBD2EF21EC92C3EBCA20D /* TerraCognita-visionOS */ = {
+			isa = PBXGroup;
+			children = (
+				9F388F5470F4ED30B1A39368BC05C34E /* TerraCognitaVisionApp.swift */,
+				44C8F5B002E5BA44F8B3A1819151F134 /* Assets.xcassets */,
+			);
+			name = "TerraCognita-visionOS";
+			path = "Apps/TerraCognita-visionOS";
+			sourceTree = "<group>";
+		};
+		4F5698B6F6D99C86E7A42FADDF34E540 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C44F6B8AA4717005EBDF28CFF78EB14F /* TerraCognita-macOS.app */,
+				B3B6C28D6A6FD61FB09805AB482107C8 /* TerraCognita-iOS.app */,
+				04EC7A31A78BFCF47D3F4637FB559C70 /* TerraCognita-visionOS.app */,
+				C283D9972D7EF0C3A186ACF9E407AB48 /* TerraCognita-macOSTests.xctest */,
+				483E1B2E65FFAED9C498DBBDAE01AEC9 /* TerraCognita-iOSTests.xctest */,
+				C0CB215CE4EC74915E44902A335795A3 /* TerraCognita-visionOSTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		983040C95DAB9A405757B09119A40F63 /* Frameworks */ = {
+		780196D0A57521445CED4C40AAC55ACA /* iOS */ = {
 			isa = PBXGroup;
 			children = (
-				0EDAA9BBA928637F355A7B5E6629C4E3 /* OS X */,
-				D42B12C31774DB79F398E8D26B983531 /* iOS */,
+				B10C8CFC5DBC312FE7451D4D5A8DC400 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		9FA283D868D243A31999B443CF81C16B /* OS X */ = {
+			isa = PBXGroup;
+			children = (
+				249B24A8F67E65EC8F522745B3FFA8C2 /* Cocoa.framework */,
+			);
+			name = "OS X";
+			sourceTree = "<group>";
+		};
+		DBBB1A887BDD3778F6F5DB3EED70CF1A /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				9FA283D868D243A31999B443CF81C16B /* OS X */,
+				780196D0A57521445CED4C40AAC55ACA /* iOS */,
+				E161407B4980EEE32444AB7705619F20 /* visionOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		D42B12C31774DB79F398E8D26B983531 /* iOS */ = {
+		E161407B4980EEE32444AB7705619F20 /* visionOS */ = {
 			isa = PBXGroup;
 			children = (
-				3ADBE018F82D6929FBA216353F5AACB4 /* Foundation.framework */,
+				E7294DA210CEFCE8BB81D260A32FBD38 /* Foundation.framework */,
 			);
-			name = iOS;
+			name = visionOS;
 			sourceTree = "<group>";
 		};
 		FFC8FBDCCBF92127414209B56718B187 /* TerraCognita-macOS */ = {
@@ -134,8 +295,88 @@
 				ACD9425CB95E9DEAD15E6A61AE1E8B76 /* TerraCognitaKit */,
 			);
 			productName = "TerraCognita-macOS";
-			productReference = 51C036E04896B9C6E9E6188308502E6A /* TerraCognita-macOS.app */;
+			productReference = C44F6B8AA4717005EBDF28CFF78EB14F /* TerraCognita-macOS.app */;
 			productType = "com.apple.product-type.application";
+		};
+		158A22B2CD2EA2305141990CC2EBB6B4 /* TerraCognita-visionOSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DCC19405E56CAF04F9D63DF2D78C4F8C /* Build configuration list for PBXNativeTarget "TerraCognita-visionOSTests" */;
+			buildPhases = (
+				B8B4C9DF0C9A0D1BB95642ABB783A154 /* Sources */,
+				F0D036BCE6D143914C1F90C564115452 /* Frameworks */,
+				53EA7D01466B193E93E76FC4690E691A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "TerraCognita-visionOSTests";
+			packageProductDependencies = (
+				B62746F380A93500B575792C6F47B134 /* TerraCognitaKit */,
+			);
+			productName = "TerraCognita-visionOSTests";
+			productReference = C0CB215CE4EC74915E44902A335795A3 /* TerraCognita-visionOSTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		501A580170C285F0E5627859C7B26479 /* TerraCognita-visionOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6B0A8BB36CB60C67140A3BA32FE7EF50 /* Build configuration list for PBXNativeTarget "TerraCognita-visionOS" */;
+			buildPhases = (
+				1BF6213A4D23F5EF834F305B10B1CC30 /* Sources */,
+				09E9A30ED33A3B3F021CF0750894233D /* Frameworks */,
+				2B84678715A9C685083E492203E6AA9E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "TerraCognita-visionOS";
+			packageProductDependencies = (
+				A94F5983573E0E7181046F45032CE38A /* TerraCognitaKit */,
+			);
+			productName = "TerraCognita-visionOS";
+			productReference = 04EC7A31A78BFCF47D3F4637FB559C70 /* TerraCognita-visionOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		8887D002A2A6B7601B3835783954B657 /* TerraCognita-macOSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A0360274333F8DA9600A06708CACEB25 /* Build configuration list for PBXNativeTarget "TerraCognita-macOSTests" */;
+			buildPhases = (
+				67F06A8A253E6D75CA6396FBE06965B5 /* Sources */,
+				B17EB17F78EE85445EFA194E1992FF40 /* Frameworks */,
+				1E9BA05FEF657D42C4E0DCC4FE7325E7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "TerraCognita-macOSTests";
+			packageProductDependencies = (
+				D46E30D0741DC3659E9B5DB4497669FB /* TerraCognitaKit */,
+			);
+			productName = "TerraCognita-macOSTests";
+			productReference = C283D9972D7EF0C3A186ACF9E407AB48 /* TerraCognita-macOSTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		B7F658B5EFEAC49DC34158E82E9EDBF6 /* TerraCognita-iOSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 574F828EE9677A0CFF929E6936843FD5 /* Build configuration list for PBXNativeTarget "TerraCognita-iOSTests" */;
+			buildPhases = (
+				0F7179C7F16685A5760092DA6132547A /* Sources */,
+				D599B94D1B3CE2DA14485BB0CCF181BE /* Frameworks */,
+				7FD076CB8082A1844944970493656061 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "TerraCognita-iOSTests";
+			packageProductDependencies = (
+				F7368339DE4921BAD98F389F81A96D81 /* TerraCognitaKit */,
+			);
+			productName = "TerraCognita-iOSTests";
+			productReference = 483E1B2E65FFAED9C498DBBDAE01AEC9 /* TerraCognita-iOSTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 		CB3CCC5FB2FDAF090541A489A9660688 /* TerraCognita-iOS */ = {
 			isa = PBXNativeTarget;
@@ -154,7 +395,7 @@
 				44E542C41C952DBF883396F50FEC886C /* TerraCognitaKit */,
 			);
 			productName = "TerraCognita-iOS";
-			productReference = F1A4F3885BABF2E788AF330865481082 /* TerraCognita-iOS.app */;
+			productReference = B3B6C28D6A6FD61FB09805AB482107C8 /* TerraCognita-iOS.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -179,18 +420,51 @@
 			packageReferences = (
 				74E71E89FCE61607B7A2970B0CF0E8F5 /* XCLocalSwiftPackageReference "." */,
 			);
-			preferredProjectObjectVersion = 100;
-			productRefGroup = 5DFC89845F6E3D6CEFB6B469769D89F4 /* Products */;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 4F5698B6F6D99C86E7A42FADDF34E540 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				098983BE259531633CD16A62CD9A4A1C /* TerraCognita-macOS */,
 				CB3CCC5FB2FDAF090541A489A9660688 /* TerraCognita-iOS */,
+				501A580170C285F0E5627859C7B26479 /* TerraCognita-visionOS */,
+				8887D002A2A6B7601B3835783954B657 /* TerraCognita-macOSTests */,
+				B7F658B5EFEAC49DC34158E82E9EDBF6 /* TerraCognita-iOSTests */,
+				158A22B2CD2EA2305141990CC2EBB6B4 /* TerraCognita-visionOSTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1E9BA05FEF657D42C4E0DCC4FE7325E7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2B84678715A9C685083E492203E6AA9E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				30BFD78BBB84046A74B5EF18CF061134 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53EA7D01466B193E93E76FC4690E691A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7FD076CB8082A1844944970493656061 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D267C60426BAFEF6026C0721C199B1D4 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -210,11 +484,85 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0F7179C7F16685A5760092DA6132547A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6AAB6D2F462CE05CB65408C4AFA08217 /* AppleIntelligenceTests.swift in Sources */,
+				CCEBCE62DB636E8F6E4BE353CDE94901 /* AtlasConfigReconcileTests.swift in Sources */,
+				B12E1660617D666F6765D339E2AF45DD /* AtlasEditorFrontMatterTests.swift in Sources */,
+				C7175BE029C978460953C1F1CD436976 /* AtlasEditorIntegrationTests.swift in Sources */,
+				5722B027C4D159CF1E2D17150872E81F /* AtlasEditorParseEdgeLineTests.swift in Sources */,
+				0DCF5D1572D839012D325C9A6EEC8ACA /* AtlasEditorRewriteEdgeLineTests.swift in Sources */,
+				E454A039B0EEFA346BEDDEB5797619C3 /* ChimeScaleTests.swift in Sources */,
+				052A80E30FF3FD06C008A1BF298AA794 /* FolderImportTests.swift in Sources */,
+				815159704F549161372B849760612887 /* GEXFAndRecipeImportTests.swift in Sources */,
+				DF19463FA1419001F284E5A73F1571E2 /* GraphStoreLifecycleTests.swift in Sources */,
+				1C7CAD916194666BC88CD5E9F451A724 /* GraphStoreLoadingPresentationTests.swift in Sources */,
+				2AF11CABD0F5A43615A015F8CCD2AF4B /* LayoutAndAnalysisTests.swift in Sources */,
+				D940A75A1105A85E37BBAED3FAA1EDC8 /* MarkdownNoteParserTests.swift in Sources */,
+				EDC4B9F8C13E8CB2EFB81E548C0242FB /* MultiDeviceReadinessTests.swift in Sources */,
+				61537B97B0276B14D2E6503DA027247C /* RenderingAndDuoTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1BF6213A4D23F5EF834F305B10B1CC30 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0EEC80DF5F5CC2504B49F3AC197F6A2C /* TerraCognitaVisionApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4272DA06885167F9D45AA2A1F2E53C85 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				15D22E5DFE617504B738EADF7AE069CC /* TerraCognitaMacApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		67F06A8A253E6D75CA6396FBE06965B5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2419F444395578DE94CC17A308326589 /* AppleIntelligenceTests.swift in Sources */,
+				A04EE3BB8CA1E804635CAE97A34534C5 /* AtlasConfigReconcileTests.swift in Sources */,
+				4F5520670F69F848003800801B89A895 /* AtlasEditorFrontMatterTests.swift in Sources */,
+				251758A4C38C84124C4ADE81CEAF2501 /* AtlasEditorIntegrationTests.swift in Sources */,
+				81D81E4DB47721295AF7057A9BF0AB03 /* AtlasEditorParseEdgeLineTests.swift in Sources */,
+				9ED5C039D56EBE70C27D50191957BE86 /* AtlasEditorRewriteEdgeLineTests.swift in Sources */,
+				84AFB3ED6859362466818423E31ADC43 /* ChimeScaleTests.swift in Sources */,
+				7C2C80B0DBDBB777FEA1C1FD69515B56 /* FolderImportTests.swift in Sources */,
+				7939B05966183FA58367B0A17A83F714 /* GEXFAndRecipeImportTests.swift in Sources */,
+				09D4B3B7381DCAA32A1C0716F554F799 /* GraphStoreLifecycleTests.swift in Sources */,
+				A2CC2A746280C371C0EDEE618824F703 /* GraphStoreLoadingPresentationTests.swift in Sources */,
+				76B9B75F6D0A9CAB6D2B59EBF7F609A6 /* LayoutAndAnalysisTests.swift in Sources */,
+				FD5E98CE2EC4AC926291F29E3D76ABEE /* MarkdownNoteParserTests.swift in Sources */,
+				8E8CDEDD9D4FE692CC52ACB26D09BC99 /* MultiDeviceReadinessTests.swift in Sources */,
+				1E8F0BEEF38751DD0F0D8B84B444E282 /* RenderingAndDuoTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B8B4C9DF0C9A0D1BB95642ABB783A154 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C38BFE82A296FD02D95C14D723960C58 /* AppleIntelligenceTests.swift in Sources */,
+				36B0A5DCE848F76A05444C67E796C460 /* AtlasConfigReconcileTests.swift in Sources */,
+				E1C7E1EA89C333939A8C4189239E2574 /* AtlasEditorFrontMatterTests.swift in Sources */,
+				47D0EDCC5CE22B2AE8D0CDFB12851848 /* AtlasEditorIntegrationTests.swift in Sources */,
+				EC67B5883A70129B10F38F62B2601E52 /* AtlasEditorParseEdgeLineTests.swift in Sources */,
+				83EA4B613835586821003E66C9C0E26C /* AtlasEditorRewriteEdgeLineTests.swift in Sources */,
+				5F688C8CC5E9DB0A674DC7EB53946265 /* ChimeScaleTests.swift in Sources */,
+				C1B73FEBFF0D8B16123C4E294FB5E478 /* FolderImportTests.swift in Sources */,
+				68FFD5B356A1F04D5A81A0E872C67995 /* GEXFAndRecipeImportTests.swift in Sources */,
+				627B70C56326A2033FC7A721AFA4BB17 /* GraphStoreLifecycleTests.swift in Sources */,
+				49A896FC192B22565A9A2534731C9324 /* GraphStoreLoadingPresentationTests.swift in Sources */,
+				F5DF49CED402BFA004D31CBE97393282 /* LayoutAndAnalysisTests.swift in Sources */,
+				7448B04AB30BD1913E1B67D461D5CB42 /* MarkdownNoteParserTests.swift in Sources */,
+				01B809B9C4AEC83B1867C503F681B2DB /* MultiDeviceReadinessTests.swift in Sources */,
+				C2B6C53865A6DA08C99E9CAD1011E508 /* RenderingAndDuoTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -229,6 +577,76 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		06EA2A166C9DBA56E8D5EE71148586A2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = TUMFPT4C67;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.frostfyre.terracognitaatlas.tests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		0B136CC8A2F37916557C623288E35A7D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = TUMFPT4C67;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.frostfyre.terracognitaatlas.tests;
+				SDKROOT = xros;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 7;
+				XROS_DEPLOYMENT_TARGET = 2.0;
+			};
+			name = Debug;
+		};
+		0B3400CA684E7F00F4BFE06E68DDE2BE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = TUMFPT4C67;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.frostfyre.terracognitaatlas.tests;
+				SDKROOT = xros;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 7;
+				XROS_DEPLOYMENT_TARGET = 2.0;
+			};
+			name = Release;
+		};
+		1ADC63F12E332F253D37A333C3E0771B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = NO;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"CODE_SIGN_IDENTITY[sdk=xros*]" = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = TUMFPT4C67;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Apps/TerraCognita-visionOS/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Terra Cognita Atlas";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Terra Cognita can play Apple Music alongside your atlas — each atlas can suggest a soundtrack that fits its mood, like Joe Hisaishi for the Miyazaki demo. Only used when you opt in.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Terra Cognita uses the microphone for voice capture. Audio is transcribed on-device and never uploaded.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Terra Cognita uses on-device speech recognition to capture spoken notes. Audio stays on this device.";
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.frostfyre.terracognitaatlas;
+				PRODUCT_NAME = "Terra Cognita Atlas";
+				SDKROOT = xros;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 7;
+				XROS_DEPLOYMENT_TARGET = 2.0;
+			};
+			name = Release;
+		};
 		2263A45933BC2929D385033989E7B421 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -463,6 +881,77 @@
 			};
 			name = Release;
 		};
+		B89EC9DCF1CB2A294EF7E28637F259F3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = TUMFPT4C67;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.frostfyre.terracognitaatlas.tests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C9EA8D6D1EE4B0A6BE0DE45439EFCE3B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = NO;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"CODE_SIGN_IDENTITY[sdk=xros*]" = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = TUMFPT4C67;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Apps/TerraCognita-visionOS/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Terra Cognita Atlas";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Terra Cognita can play Apple Music alongside your atlas — each atlas can suggest a soundtrack that fits its mood, like Joe Hisaishi for the Miyazaki demo. Only used when you opt in.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Terra Cognita uses the microphone for voice capture. Audio is transcribed on-device and never uploaded.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Terra Cognita uses on-device speech recognition to capture spoken notes. Audio stays on this device.";
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.frostfyre.terracognitaatlas;
+				PRODUCT_NAME = "Terra Cognita Atlas";
+				SDKROOT = xros;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 7;
+				XROS_DEPLOYMENT_TARGET = 2.0;
+			};
+			name = Debug;
+		};
+		DD6F40646835F76CCA5CC87F884A3FB8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = TUMFPT4C67;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.frostfyre.terracognitaatlas.tests;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		F6A1475663B5B79058C4D9CD9290A35C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = TUMFPT4C67;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.frostfyre.terracognitaatlas.tests;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -484,11 +973,47 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		574F828EE9677A0CFF929E6936843FD5 /* Build configuration list for PBXNativeTarget "TerraCognita-iOSTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B89EC9DCF1CB2A294EF7E28637F259F3 /* Release */,
+				06EA2A166C9DBA56E8D5EE71148586A2 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		5C4D251615FD19CA573667057BF11E77 /* Build configuration list for PBXNativeTarget "TerraCognita-iOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				5873DE111BA8BD8174D75A6B98BBF612 /* Release */,
 				7AA9B7357B1E50B968C71A2269566FF1 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6B0A8BB36CB60C67140A3BA32FE7EF50 /* Build configuration list for PBXNativeTarget "TerraCognita-visionOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1ADC63F12E332F253D37A333C3E0771B /* Release */,
+				C9EA8D6D1EE4B0A6BE0DE45439EFCE3B /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A0360274333F8DA9600A06708CACEB25 /* Build configuration list for PBXNativeTarget "TerraCognita-macOSTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DD6F40646835F76CCA5CC87F884A3FB8 /* Release */,
+				F6A1475663B5B79058C4D9CD9290A35C /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DCC19405E56CAF04F9D63DF2D78C4F8C /* Build configuration list for PBXNativeTarget "TerraCognita-visionOSTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0B3400CA684E7F00F4BFE06E68DDE2BE /* Release */,
+				0B136CC8A2F37916557C623288E35A7D /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -508,7 +1033,27 @@
 			package = 74E71E89FCE61607B7A2970B0CF0E8F5 /* XCLocalSwiftPackageReference "." */;
 			productName = TerraCognitaKit;
 		};
+		A94F5983573E0E7181046F45032CE38A /* TerraCognitaKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 74E71E89FCE61607B7A2970B0CF0E8F5 /* XCLocalSwiftPackageReference "." */;
+			productName = TerraCognitaKit;
+		};
 		ACD9425CB95E9DEAD15E6A61AE1E8B76 /* TerraCognitaKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 74E71E89FCE61607B7A2970B0CF0E8F5 /* XCLocalSwiftPackageReference "." */;
+			productName = TerraCognitaKit;
+		};
+		B62746F380A93500B575792C6F47B134 /* TerraCognitaKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 74E71E89FCE61607B7A2970B0CF0E8F5 /* XCLocalSwiftPackageReference "." */;
+			productName = TerraCognitaKit;
+		};
+		D46E30D0741DC3659E9B5DB4497669FB /* TerraCognitaKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 74E71E89FCE61607B7A2970B0CF0E8F5 /* XCLocalSwiftPackageReference "." */;
+			productName = TerraCognitaKit;
+		};
+		F7368339DE4921BAD98F389F81A96D81 /* TerraCognitaKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 74E71E89FCE61607B7A2970B0CF0E8F5 /* XCLocalSwiftPackageReference "." */;
 			productName = TerraCognitaKit;

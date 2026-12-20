@@ -51,7 +51,7 @@ struct AtlasGenesisDeepenSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .navigationTitle("Go deeper")
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar { toolbarContent }

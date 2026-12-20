@@ -68,7 +68,7 @@ struct AppleIntelligenceTests {
     @Test("On-device FoundationModels tools search, read, and inspect connections")
     func foundationModelsToolsExecute() async throws {
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             let graph = sampleGraph()
 
             let searchTool = AtlasIntelligenceTools.SearchAtlasTool(graph: graph)
@@ -97,7 +97,7 @@ struct AppleIntelligenceTests {
     @MainActor
     func contextOptionsRespectsModelCapabilities() {
         #if canImport(FoundationModels)
-        if #available(macOS 27, iOS 27, *) {
+        if #available(macOS 27, iOS 27, visionOS 27, *) {
             let model = SystemLanguageModel(useCase: .general,
                                             guardrails: .permissiveContentTransformations)
             let opts = NodeIntelligence.makeContextOptions(for: model,

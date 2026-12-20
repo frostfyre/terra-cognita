@@ -26,7 +26,7 @@ enum RecipeInterpreter {
     /// UI to gate the "Interpret" button.
     static var isAvailable: Bool {
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             return SystemLanguageModel.default.isAvailable
         }
         #endif
@@ -39,7 +39,7 @@ enum RecipeInterpreter {
     /// be coerced into `ImportRecipe`.
     static func interpret(_ instructions: String) async throws -> ImportRecipe {
         #if canImport(FoundationModels)
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             return try await interpretWithFoundationModels(instructions)
         }
         #endif
@@ -48,7 +48,7 @@ enum RecipeInterpreter {
 }
 
 #if canImport(FoundationModels)
-@available(macOS 26, iOS 26, *)
+@available(macOS 26, iOS 26, visionOS 26, *)
 extension RecipeInterpreter {
 
     @Generable
@@ -99,7 +99,7 @@ extension RecipeInterpreter {
         produce one edgeRule. If the user gives no edge linking
         instructions, return an empty edgeRules array.
         """)
-        if #available(macOS 27, iOS 27, *) {
+        if #available(macOS 27, iOS 27, visionOS 27, *) {
             let level: ContextOptions.ReasoningLevel? = model.capabilities.contains(.reasoning)
                 ? .moderate
                 : nil

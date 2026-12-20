@@ -85,7 +85,7 @@ final class AudioEngine {
     }
 
     private func configureSession() {
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
         let session = AVAudioSession.sharedInstance()
         // `.ambient` + `mixWithOthers` so we coexist with whatever the
         // user is already playing (Spotify, podcast, etc.) instead of

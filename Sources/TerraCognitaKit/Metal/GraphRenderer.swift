@@ -1051,9 +1051,14 @@ final class GraphMTKView: MTKView {
     }
 
     func syncDisplayScale() {
+        #if os(visionOS)
+        let fallbackScale = contentScaleFactor
+        #else
+        let fallbackScale = window?.windowScene?.screen.scale ?? contentScaleFactor
+        #endif
         let scale = traitCollection.displayScale > 0
             ? traitCollection.displayScale
-            : (window?.windowScene?.screen.scale ?? contentScaleFactor)
+            : fallbackScale
         guard scale > 0, abs(contentScaleFactor - scale) > 0.01 else { return }
         contentScaleFactor = scale
         if bounds.width >= 1 && bounds.height >= 1 {

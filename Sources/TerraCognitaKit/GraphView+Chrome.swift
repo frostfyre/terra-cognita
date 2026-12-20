@@ -9,6 +9,44 @@ import SwiftUI
 /// no behaviour lives here that isn't covered by the body.
 extension GraphView {
 
+    /// Top-chrome insets derived from iOS 27.1+ `ReservedRegion`s
+    /// (such as the iPhone Duo's upper-corner camera + vertical status
+    /// stack, where `safeAreaInsets.top` is 0 because the status bar
+    /// docks vertically below the camera cutout).
+    struct TopChromeOcclusion: Equatable {
+        var leading: CGFloat = 0
+        var trailing: CGFloat = 0
+        var top: CGFloat = 0
+        var hasSideSystemBar: Bool = false
+
+        var useFloatingCapsule: Bool {
+            hasSideSystemBar || leading > 0 || trailing > 0
+        }
+    }
+
+    static func topChromeOcclusion(in geo: GeometryProxy) -> TopChromeOcclusion {
+        var result = TopChromeOcclusion()
+        if geo.safeAreaInsets.trailing > 44 || geo.safeAreaInsets.leading > 44 {
+            result.hasSideSystemBar = true
+        }
+        if #available(iOS 27.1, macOS 27.1, visionOS 27.1, tvOS 27.1, *) {
+            let width = geo.size.width
+            guard width > 0 else { return result }
+            for region in geo.reservedRegions(kind: .occlusion) where region.isActive {
+                let f = region.frame
+                guard f.minY < 72, f.maxY > 0 else { continue }
+                if f.minX > width * 0.45 {
+                    result.trailing = max(result.trailing, max(0, width - f.minX + 8))
+                } else if f.maxX < width * 0.55 {
+                    result.leading = max(result.leading, max(0, f.maxX + 8))
+                } else {
+                    result.top = max(result.top, max(0, f.maxY + 6))
+                }
+            }
+        }
+        return result
+    }
+
     /// Main canvas stack — extracted from `body` so the chained
     /// modifier list outside it doesn't have to be type-checked in
     /// one expression. Layered top-to-bottom: graph canvas, radial
@@ -16,6 +54,8 @@ extension GraphView {
     /// escape-catcher.
     @ViewBuilder
     var canvasStack: some View {
+        GeometryReader { canvasGeo in
+        let occlusion = Self.topChromeOcclusion(in: canvasGeo)
         ZStack(alignment: .top) {
             // Root substrate. Without this, the very first SwiftUI
             // frame on macOS shows the NSWindow's default light
@@ -132,18 +172,22 @@ extension GraphView {
                     .combined(with: .opacity))
             }
 
-            topBar
+            topBar(occlusion: occlusion)
+                .environment(\.colorScheme, .dark)
 
             if !duplicateClusters.isEmpty && !dupeBannerDismissed {
                 duplicateBanner
+                    .environment(\.colorScheme, .dark)
             }
 
             if !store.loadStatus.isEmpty {
                 loadStatusPill
+                    .environment(\.colorScheme, .dark)
             }
 
             if showingSearch {
                 searchOverlay
+                    .environment(\.colorScheme, .dark)
             }
 
             if let caption = store.loadingCaption {
@@ -155,6 +199,7 @@ extension GraphView {
             if let sourceID = connectingFromID,
                let source = store.graph.nodes[sourceID] {
                 connectModeBanner(sourceLabel: source.label)
+                    .environment(\.colorScheme, .dark)
             }
 
             // Escape: cancel connect mode if armed, otherwise clear
@@ -175,6 +220,7 @@ extension GraphView {
             }
 
             hiddenShortcuts
+        }
         }
     }
 
@@ -304,7 +350,7 @@ extension GraphView {
     /// folded outer cover display) so toolbar controls stay crisp and
     /// uncrowded, expanding back to full text labels when unfolded.
     private var isCompactToolbar: Bool {
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
         return hSizeClass == .compact
         #else
         return false
@@ -312,8 +358,8 @@ extension GraphView {
     }
 
     @ViewBuilder
-    var topBar: some View {
-        HStack(spacing: isCompactToolbar ? 6 : 8) {
+    func topBar(occlusion: TopChromeOcclusion) -> some View {
+        let barRow = HStack(spacing: isCompactToolbar ? 6 : 8) {
             HStack(spacing: 2) {
                 Button {
                     navigateBack()
@@ -384,7 +430,22 @@ extension GraphView {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(.thinMaterial)
+
+        if occlusion.useFloatingCapsule {
+            barRow
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
+                )
+                .padding(.leading, max(8, occlusion.leading))
+                .padding(.trailing, max(8, occlusion.trailing))
+                .padding(.top, max(8, occlusion.top))
+        } else {
+            barRow
+                .padding(.top, occlusion.top)
+                .background(.thinMaterial, ignoresSafeAreaEdges: [.top, .horizontal])
+        }
     }
 
     /// Atlas-suggested music affordance. Appears as a subtle music

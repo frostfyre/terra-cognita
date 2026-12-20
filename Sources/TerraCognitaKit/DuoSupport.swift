@@ -32,12 +32,14 @@ enum DuoPosture: Equatable, Sendable {
 struct DuoLayoutGeometry: Equatable, Sendable {
     /// Active hinge/division region in local view coordinates, if any.
     var divisionRect: CGRect?
+    /// Active display occlusion regions (e.g. iPhone Duo corner camera / status stack).
+    var occlusionRects: [CGRect] = []
     var posture: DuoPosture
 
     static let none = DuoLayoutGeometry(divisionRect: nil, posture: .unavailable)
 
-    /// Extract the active division region (if any) from a SwiftUI
-    /// `GeometryProxy`. Safe to call on all OS versions.
+    /// Extract the active division and occlusion regions (if any) from a
+    /// SwiftUI `GeometryProxy`. Safe to call on all OS versions.
     static func capture(from geo: GeometryProxy,
                         posture: DuoPosture) -> DuoLayoutGeometry {
         #if os(iOS)
@@ -45,8 +47,13 @@ struct DuoLayoutGeometry: Equatable, Sendable {
             let activeDivision = geo
                 .reservedRegions(kind: .division)
                 .first(where: \.isActive)
+            let activeOcclusions = geo
+                .reservedRegions(kind: .occlusion)
+                .filter(\.isActive)
+                .map(\.frame)
             return DuoLayoutGeometry(
                 divisionRect: activeDivision?.frame,
+                occlusionRects: activeOcclusions,
                 posture: posture
             )
         }
@@ -140,6 +147,33 @@ struct DuoLayoutGeometry: Equatable, Sendable {
             }
         }
 
+        // Nudge clear of any active display occlusion regions (such as
+        // iPhone Duo's upper-right camera + vertical status column).
+        for rect in occlusionRects where rect.width > 0 && rect.height > 0 {
+            let wheelBox = CGRect(
+                x: x - wheelRadius,
+                y: y - wheelRadius,
+                width: wheelRadius * 2,
+                height: wheelRadius * 2
+            )
+            guard wheelBox.intersects(rect) else { continue }
+            var candidates: [CGPoint] = []
+            let leftX = rect.minX - wheelRadius
+            if leftX >= minX { candidates.append(CGPoint(x: leftX, y: y)) }
+            let rightX = rect.maxX + wheelRadius
+            if rightX <= maxX { candidates.append(CGPoint(x: rightX, y: y)) }
+            let aboveY = rect.minY - wheelRadius
+            if aboveY >= minY { candidates.append(CGPoint(x: x, y: aboveY)) }
+            let belowY = rect.maxY + wheelRadius
+            if belowY <= maxY { candidates.append(CGPoint(x: x, y: belowY)) }
+            if let best = candidates.min(by: {
+                hypot($0.x - x, $0.y - y) < hypot($1.x - x, $1.y - y)
+            }) {
+                x = best.x
+                y = best.y
+            }
+        }
+
         return CGPoint(x: x, y: y)
     }
 }
@@ -186,12 +220,43 @@ struct DuoHingeObserver: ViewModifier {
 /// Falls back to:
 ///   • Detent `.sheet` on compact iPhone / iPhone Duo outer screen
 ///   • `.inspector(isPresented:)` side panel on iPad regular width & macOS
+///   • Trailing glass side panel on Apple Vision Pro (`visionOS`)
 struct DuoAdaptiveWorkspace<Primary: View, Secondary: View>: View {
     @Binding var inspectorVisible: Bool
     let useSheet: Bool
     let duoPosture: DuoPosture
     @ViewBuilder var primary: () -> Primary
     @ViewBuilder var secondary: () -> Secondary
+
+    static func sheetBinding(isPresented: Binding<Bool>, useSheet: Bool) -> Binding<Bool> {
+        Binding(
+            get: { useSheet && isPresented.wrappedValue },
+            set: { newValue in
+                if useSheet {
+                    isPresented.wrappedValue = newValue
+                }
+            }
+        )
+    }
+
+    static func panelBinding(isPresented: Binding<Bool>, useSheet: Bool) -> Binding<Bool> {
+        Binding(
+            get: { !useSheet && isPresented.wrappedValue },
+            set: { newValue in
+                if !useSheet {
+                    isPresented.wrappedValue = newValue
+                }
+            }
+        )
+    }
+
+    private var sheetPresented: Binding<Bool> {
+        Self.sheetBinding(isPresented: $inspectorVisible, useSheet: useSheet)
+    }
+
+    private var panelPresented: Binding<Bool> {
+        Self.panelBinding(isPresented: $inspectorVisible, useSheet: useSheet)
+    }
 
     var body: some View {
         #if os(iOS)
@@ -221,25 +286,40 @@ struct DuoAdaptiveWorkspace<Primary: View, Secondary: View>: View {
 
     @ViewBuilder
     private var standardLayout: some View {
-        if useSheet {
+        #if os(visionOS)
+        HStack(spacing: 0) {
             primary()
-                .sheet(isPresented: $inspectorVisible) {
-                    secondary()
-                    #if os(iOS)
-                        // Three detents — a small "peek" so the canvas stays
-                        // visible behind it, plus the standard medium/large.
-                        .presentationDetents([.fraction(0.28), .medium, .large])
-                        .presentationDragIndicator(.visible)
-                        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                        .presentationContentInteraction(.scrolls)
-                    #endif
-                }
-        } else {
-            primary()
-                .inspector(isPresented: $inspectorVisible) {
-                    secondary()
-                        .inspectorColumnWidth(min: 280, ideal: 360, max: 520)
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if panelPresented.wrappedValue {
+                Divider()
+                secondary()
+                    .frame(width: 380)
+                    .frame(maxHeight: .infinity)
+                    .background(.regularMaterial)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
         }
+        .animation(.spring(response: 0.28, dampingFraction: 0.85), value: panelPresented.wrappedValue)
+        .sheet(isPresented: sheetPresented) {
+            secondary()
+        }
+        #else
+        primary()
+            .sheet(isPresented: sheetPresented) {
+                secondary()
+                #if os(iOS)
+                    // Three detents — a small "peek" so the canvas stays
+                    // visible behind it, plus the standard medium/large.
+                    .presentationDetents([.fraction(0.28), .medium, .large])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                    .presentationContentInteraction(.scrolls)
+                #endif
+            }
+            .inspector(isPresented: panelPresented) {
+                secondary()
+                    .inspectorColumnWidth(min: 280, ideal: 360, max: 520)
+            }
+        #endif
     }
 }

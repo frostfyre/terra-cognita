@@ -52,7 +52,7 @@ struct AtlasSettingsSheet: View {
             }
             .formStyle(.grouped)
             .navigationTitle("Atlas Settings")
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
@@ -128,7 +128,7 @@ struct AtlasSettingsSheet: View {
                 ))
                 .multilineTextAlignment(.trailing)
                 .autocorrectionDisabled()
-                #if os(iOS)
+                #if os(iOS) || os(visionOS)
                 .textInputAutocapitalization(.never)
                 #endif
             }
@@ -144,7 +144,7 @@ struct AtlasSettingsSheet: View {
                 TextField("circle.fill", text: $draft.types[idx].icon)
                     .multilineTextAlignment(.trailing)
                     .autocorrectionDisabled()
-                    #if os(iOS)
+                    #if os(iOS) || os(visionOS)
                     .textInputAutocapitalization(.never)
                     #endif
             }
@@ -178,7 +178,7 @@ struct AtlasSettingsSheet: View {
                 ))
                 .multilineTextAlignment(.trailing)
                 .autocorrectionDisabled()
-                #if os(iOS)
+                #if os(iOS) || os(visionOS)
                 .textInputAutocapitalization(.never)
                 #endif
             }
@@ -210,7 +210,7 @@ struct AtlasSettingsSheet: View {
                         TextField("name", text: $draft.eras[idx].name)
                             .multilineTextAlignment(.trailing)
                             .autocorrectionDisabled()
-                            #if os(iOS)
+                            #if os(iOS) || os(visionOS)
                             .textInputAutocapitalization(.never)
                             #endif
                         TextField("0", value: $draft.eras[idx].weight, format: .number)

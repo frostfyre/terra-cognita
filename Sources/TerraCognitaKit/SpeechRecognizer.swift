@@ -72,7 +72,7 @@ final class SpeechRecognizer: ObservableObject {
 
     private func refreshAvailability() async {
         // Check if Apple's modern on-device SpeechTranscriber asset is installed (OS 26+).
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             if SpeechTranscriber.isAvailable,
                let locale = await SpeechTranscriber.supportedLocale(equivalentTo: .current) {
                 let probe = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
@@ -112,7 +112,7 @@ final class SpeechRecognizer: ObservableObject {
     }
 
     private func requestMicrophonePermission() async -> Bool {
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
         return await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
             AVAudioApplication.requestRecordPermission { @Sendable granted in
                 cont.resume(returning: granted)
@@ -132,13 +132,13 @@ final class SpeechRecognizer: ObservableObject {
     private func startInternal() {
         guard availability == .ready, !isRecording else { return }
 
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.record, mode: .measurement, options: [.duckOthers])
         try? session.setActive(true, options: .notifyOthersOnDeactivation)
         #endif
 
-        if #available(macOS 26, iOS 26, *), useModernAnalyzer, let locale = analyzerLocale {
+        if #available(macOS 26, iOS 26, visionOS 26, *), useModernAnalyzer, let locale = analyzerLocale {
             startModernAnalyzer(locale: locale)
         } else {
             startLegacyOnDevice()
@@ -147,7 +147,7 @@ final class SpeechRecognizer: ObservableObject {
 
     // MARK: - Next-gen on-device SpeechAnalyzer + SpeechTranscriber (OS 26+)
 
-    @available(macOS 26, iOS 26, *)
+    @available(macOS 26, iOS 26, visionOS 26, *)
     private func startModernAnalyzer(locale: Locale) {
         finalizedPrefix = ""
         isRecording = true
@@ -280,7 +280,7 @@ final class SpeechRecognizer: ObservableObject {
         audioEngine.stop()
         audioEngine.inputNode.removeTap(onBus: 0)
 
-        if #available(macOS 26, iOS 26, *) {
+        if #available(macOS 26, iOS 26, visionOS 26, *) {
             if let cont = modernStreamContinuation as? AsyncStream<AnalyzerInput>.Continuation {
                 cont.finish()
             }
@@ -296,7 +296,7 @@ final class SpeechRecognizer: ObservableObject {
         legacyRequest?.endAudio()
         isRecording = false
 
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         #endif
     }

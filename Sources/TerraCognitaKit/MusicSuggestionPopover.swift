@@ -29,7 +29,7 @@ struct MusicSuggestionPopover: View {
             }
         }
         .padding(20)
-        .frame(width: 320)
+        .frame(minWidth: 260, idealWidth: 320, maxWidth: 320)
     }
 
     // MARK: - Sections

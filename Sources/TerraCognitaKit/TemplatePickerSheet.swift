@@ -42,7 +42,7 @@ struct TemplatePickerSheet: View {
                 .padding()
             }
             .navigationTitle("New Atlas")
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {

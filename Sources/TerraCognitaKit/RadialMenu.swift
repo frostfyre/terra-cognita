@@ -106,8 +106,11 @@ struct RadialMenu: View {
                 safeArea: geo.safeAreaInsets
             )
             ZStack {
-                // Full-screen dimmer + tap-to-cancel layer.
+                // Full-screen dimmer + tap-to-cancel layer. Only the backdrop
+                // ignores safe areas so the GeometryReader coordinate space
+                // stays aligned 1:1 with the canvas touch point below Dynamic Island.
                 Color.black.opacity(0.30 * Double(bloom))
+                    .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture { onCancel() }
 
@@ -128,8 +131,13 @@ struct RadialMenu: View {
                         .transition(.scale(scale: 0.5).combined(with: .opacity))
                 }
             }
+            .onChange(of: geo.size) { oldSize, newSize in
+                guard oldSize.width > 0, oldSize.height > 0 else { return }
+                if abs(newSize.width - oldSize.width) > 40 || abs(newSize.height - oldSize.height) > 40 {
+                    onCancel()
+                }
+            }
         }
-        .ignoresSafeArea()
         .onAppear {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.65)) {
                 bloomed = true

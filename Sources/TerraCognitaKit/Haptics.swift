@@ -12,7 +12,7 @@ enum Haptics {
     }
 
     static func tap(_ strength: Strength = .light) {
-        #if canImport(UIKit)
+        #if os(iOS)
         Task { @MainActor in
             let style: UIImpactFeedbackGenerator.FeedbackStyle = {
                 switch strength {

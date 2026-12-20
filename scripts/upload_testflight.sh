@@ -30,7 +30,10 @@
 
 set -euo pipefail
 
-ASC_KEY_ID="GDG98FJ4X4"
+ASC_KEY_ID="${ASC_KEY_ID:-GDG98FJ4X4}"
+if [ ! -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" ] && [ -f "$HOME/.appstoreconnect/private_keys/AuthKey_JVHQ9YC2VR.p8" ]; then
+    ASC_KEY_ID="JVHQ9YC2VR"
+fi
 ASC_ISSUER_ID="69a6de8d-152f-47e3-e053-5b8c7c11a4d1"
 ASC_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
 
@@ -45,12 +48,13 @@ AUTH_ARGS=(
 
 PLATFORM="${1:-}"
 case "$PLATFORM" in
-    ios|macos) ;;
+    ios|macos|visionos) ;;
     *)
         cat >&2 <<EOF
-Usage: $0 ios|macos
-  ios   – Archive + upload TerraCognita-iOS for iOS App Store.
-  macos – Archive + upload TerraCognita-macOS for Mac App Store.
+Usage: $0 ios|macos|visionos
+  ios      – Archive + upload TerraCognita-iOS for iOS/iPadOS App Store.
+  macos    – Archive + upload TerraCognita-macOS for Mac App Store.
+  visionos – Archive + upload TerraCognita-visionOS for visionOS App Store.
 EOF
         exit 1
         ;;
@@ -81,11 +85,15 @@ trap 'rc=$?; if [ $rc -eq 0 ]; then echo "✓ DONE — upload submitted (log: $L
 # never produces project churn to commit. The regen itself is
 # deterministic (stable UUIDs), so it's a no-op on a clean tree.
 BUILD_NUMBER="$(date +%y%m%d%H%M)"
+RUBY_BIN="ruby"
+if ! ruby -e 'require "xcodeproj"' >/dev/null 2>&1 && [ -x /usr/bin/ruby ]; then
+    RUBY_BIN="/usr/bin/ruby"
+fi
 echo "==> [1/4] Regenerating project; build number $BUILD_NUMBER (injected at archive)…"
 if [ "$PLATFORM" = "macos" ]; then
-    MAC_SIGN=1 ruby scripts/generate_xcodeproj.rb
+    MAC_SIGN=1 "$RUBY_BIN" scripts/generate_xcodeproj.rb
 else
-    ruby scripts/generate_xcodeproj.rb
+    "$RUBY_BIN" scripts/generate_xcodeproj.rb
 fi
 
 # 2) Archive.
@@ -94,6 +102,11 @@ if [ "$PLATFORM" = "ios" ]; then
     DESTINATION="generic/platform=iOS"
     EXPORT_OPTS="$ROOT/scripts/ExportOptions-iOS.plist"
     UPLOAD_TYPE="ios"
+elif [ "$PLATFORM" = "visionos" ]; then
+    SCHEME="TerraCognita-visionOS"
+    DESTINATION="generic/platform=visionOS"
+    EXPORT_OPTS="$ROOT/scripts/ExportOptions-visionOS.plist"
+    UPLOAD_TYPE="visionos"
 else
     SCHEME="TerraCognita-macOS"
     DESTINATION="generic/platform=macOS"
@@ -134,7 +147,7 @@ xcodebuild -exportArchive \
 
 # 4) Upload.
 echo "==> [4/4] Uploading to App Store Connect…"
-if [ "$PLATFORM" = "ios" ]; then
+if [ "$PLATFORM" = "ios" ] || [ "$PLATFORM" = "visionos" ]; then
     PAYLOAD="$(find "$EXPORT_DIR" -name '*.ipa' | head -1)"
 else
     # macOS app-store export produces a signed .pkg

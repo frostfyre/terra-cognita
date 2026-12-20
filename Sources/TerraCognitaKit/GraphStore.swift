@@ -641,9 +641,9 @@ public final class GraphStore: ObservableObject {
                 case .failure(let err):
                     return err.errorDescription ?? "Couldn't create node."
                 case .success(let newID):
-                    // Append link from current node → new node.
+                    // Append link from current node → new node (by file slug id so AtlasLoader resolves it).
                     let updated = try editor.appendLink(in: fileURL,
-                                                        target: label,
+                                                        target: newID,
                                                         relationshipType: rel)
                     node.markdownContent = updated
                     graph.nodes[nodeID] = node
@@ -1054,14 +1054,14 @@ public final class GraphStore: ObservableObject {
             do {
                 let updated = try editor.appendLink(
                     in: fileURL,
-                    target: targetNode.label,
+                    target: targetNode.id,
                     relationshipType: rel
                 )
                 var node = sourceNode
                 node.markdownContent = updated
                 graph.nodes[sourceID] = node
                 wireEdge(from: sourceID,
-                         to: targetNode.label,
+                         to: targetNode.id,
                          relationshipType: rel)
                 return nil
             } catch let err as AtlasEditor.EditError {
@@ -1190,11 +1190,11 @@ public final class GraphStore: ObservableObject {
 
                 do {
                     let updated = try editor.appendLink(in: fileURL,
-                                                        target: target.label,
+                                                        target: target.id,
                                                         relationshipType: nil)
                     node.markdownContent = updated
                     graph.nodes[sourceID] = node
-                    wireEdge(from: sourceID, to: target.label, relationshipType: nil)
+                    wireEdge(from: sourceID, to: target.id, relationshipType: nil)
                 } catch {
                     // Log and continue — one bad link shouldn't sink
                     // the whole constellation.
@@ -1227,14 +1227,14 @@ public final class GraphStore: ObservableObject {
                 _ = rel
                 let updated = try editor.appendLink(
                     in: fileURL,
-                    target: child.label,
+                    target: child.id,
                     relationshipType: nil
                 )
                 var node = parent
                 node.markdownContent = updated
                 graph.nodes[pid] = node
                 wireEdge(from: pid,
-                         to: child.label,
+                         to: child.id,
                          relationshipType: nil)
             } catch {
                 print("applyConstellation parent→child wiring failed: \(error)")
@@ -1338,7 +1338,7 @@ public final class GraphStore: ObservableObject {
             var merged = ""
             if let fm, !fm.isEmpty { merged += "---\n\(fm)\n---\n\n" }
             merged += winnerBody.trimmingCharacters(in: .whitespacesAndNewlines)
-            merged += "\n\n---\n\n*Merged from [[\(loser.label)]]:*\n\n"
+            merged += "\n\n---\n\n*Merged from \"\(loser.label)\":*\n\n"
             merged += loserBodyStripped.trimmingCharacters(in: .whitespacesAndNewlines)
             merged += "\n"
             let winnerURL = URL(fileURLWithPath: winnerPath)
@@ -1353,11 +1353,11 @@ public final class GraphStore: ObservableObject {
             }
         }
 
-        // 2. Rewrite [[loser]] → [[winner]] across every .md in the atlas.
+        // 2. Rewrite [[loser.id]] / [[loser.label]] → [[winner.id]] across every .md in the atlas.
         let rewriteCount = Self.rewriteWikilinks(
             in: atlasURL,
-            from: loser.label,
-            to: winner.label,
+            from: [loser.id, loser.label],
+            to: winner.id,
             skipping: loser.filePath.map { URL(fileURLWithPath: $0) }
         )
 
@@ -1416,8 +1416,8 @@ public final class GraphStore: ObservableObject {
     /// Returns the total number of replacements made. Skips `skipping`
     /// so we don't rewrite the file we're about to delete.
     private static func rewriteWikilinks(in atlasURL: URL,
-                                         from oldLabel: String,
-                                         to newLabel: String,
+                                         from oldTargets: [String],
+                                         to newTarget: String,
                                          skipping: URL?) -> Int {
         let fm = FileManager.default
         guard let enumerator = fm.enumerator(at: atlasURL,
@@ -1425,11 +1425,22 @@ public final class GraphStore: ObservableObject {
                                              options: [.skipsHiddenFiles]) else {
             return 0
         }
+        var seenLower: Set<String> = [newTarget.lowercased()]
+        var escapedAlternates: [String] = []
+        for raw in oldTargets {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            if seenLower.insert(trimmed.lowercased()).inserted {
+                escapedAlternates.append(NSRegularExpression.escapedPattern(for: trimmed))
+            }
+        }
+        guard !escapedAlternates.isEmpty else { return 0 }
+
         var totalReplacements = 0
-        let pattern = NSRegularExpression.escapedPattern(for: oldLabel)
-        // [[oldLabel]] or [[oldLabel|alias]] or [[oldLabel#section]]
+        let alternation = escapedAlternates.joined(separator: "|")
+        // [[oldTarget]] or [[oldTarget|alias]] or [[oldTarget#section]]
         let regex = try? NSRegularExpression(
-            pattern: "\\[\\[\(pattern)(?<suffix>[|#][^\\]]*)?\\]\\]",
+            pattern: "\\[\\[(?:\(alternation))(?<suffix>[|#][^\\]]*)?\\]\\]",
             options: [.caseInsensitive]
         )
         guard let regex else { return 0 }
@@ -1454,7 +1465,7 @@ public final class GraphStore: ObservableObject {
                 if suffixRange.location != NSNotFound {
                     suffix = ns.substring(with: suffixRange)
                 }
-                result += "[[\(newLabel)\(suffix)]]"
+                result += "[[\(newTarget)\(suffix)]]"
                 lastEnd = m.range.location + m.range.length
                 totalReplacements += 1
             }
@@ -1546,9 +1557,12 @@ public final class GraphStore: ObservableObject {
             buckets[key, default: []].append(id)
         }
         return buckets.values
-            .map { Array(Set($0)) }
+            .map { Array(Set($0)).sorted() }
             .filter { $0.count >= 2 }
-            .sorted { $0.count > $1.count }
+            .sorted { lhs, rhs in
+                if lhs.count != rhs.count { return lhs.count > rhs.count }
+                return (lhs.first ?? "") < (rhs.first ?? "")
+            }
     }
 
     /// Resolve `target` (a label or slug) to a node id (case-insensitive)

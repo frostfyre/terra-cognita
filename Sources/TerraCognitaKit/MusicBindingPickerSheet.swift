@@ -24,7 +24,7 @@ struct MusicBindingPickerSheet: View {
         NavigationStack {
             content
                 .navigationTitle("Atlas Soundtrack")
-                #if os(iOS)
+                #if os(iOS) || os(visionOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .toolbar {
@@ -81,7 +81,7 @@ struct MusicBindingPickerSheet: View {
             TextField("Search Apple Music", text: $query)
                 .textFieldStyle(.plain)
                 .disableAutocorrection(true)
-                #if os(iOS)
+                #if os(iOS) || os(visionOS)
                 .textInputAutocapitalization(.never)
                 #endif
                 .onChange(of: query) { _, newValue in
@@ -320,7 +320,7 @@ private struct URLEntrySheet: View {
                         .lineLimit(2...3)
                         .textFieldStyle(.plain)
                         .disableAutocorrection(true)
-                        #if os(iOS)
+                        #if os(iOS) || os(visionOS)
                         .textInputAutocapitalization(.never)
                         #endif
                         .onChange(of: urlInput) { _, _ in parse() }
@@ -349,11 +349,11 @@ private struct URLEntrySheet: View {
 
                 Section {
                     TextField("Name", text: $displayName)
-                        #if os(iOS)
+                        #if os(iOS) || os(visionOS)
                         .textInputAutocapitalization(.words)
                         #endif
                     TextField("Attribution (optional)", text: $attribution)
-                        #if os(iOS)
+                        #if os(iOS) || os(visionOS)
                         .textInputAutocapitalization(.words)
                         #endif
                 } header: {
@@ -370,7 +370,7 @@ private struct URLEntrySheet: View {
             }
             .formStyle(.grouped)
             .navigationTitle("Paste Link")
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
